@@ -1227,7 +1227,10 @@
 		}
 		/**
 		* Whether the sort headers render through `<tf-sort-header>`.
-		* External async triggers keep the legacy trigger path.
+		* External async triggers keep the legacy trigger path. The
+		* `images_path` and `image_*` options style the legacy
+		* `<img class="sort-arrow">`; the element path uses the shipped theme
+		* images through `::part(icon)`.
 		* @returns {Boolean}
 		* @private
 		*/
@@ -1247,6 +1250,7 @@
 			if (!(colIndex in this.sortHeaderAriaSorts)) this.sortHeaderAriaSorts[colIndex] = cell.getAttribute("aria-sort");
 			const sortHeader = document.createElement(SORT_HEADER_TAG);
 			sortHeader.style.display = "block";
+			if (this.tf.gridLayout || this.tf.responsive) sortHeader.setAttribute("inline-indicator", "");
 			while (cell.firstChild) sortHeader.appendChild(cell.firstChild);
 			cell.appendChild(sortHeader);
 			const handler = (evt) => onclick(evt);
@@ -19186,7 +19190,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.17";
+			this.version = "0.7.18";
 			/**
 			* Current year
 			* @type {Number}
