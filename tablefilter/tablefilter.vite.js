@@ -18522,7 +18522,7 @@
 				}
 			}
 			let targetEl = !this.tgtId ? tf.feature("toolbar").container(this.toolbarPosition) : elm(this.tgtId);
-			if (typeof customElements !== "undefined" && customElements.get("tf-pager") && !tf.enableIcons && !this.hasBtnHtml()) this.initCE(targetEl);
+			if (typeof customElements !== "undefined" && customElements.get("tf-pager") && !this.hasBtnHtml()) this.initCE(targetEl);
 			else this.initLegacy(targetEl);
 			this.setPagingInfo();
 			if (!tf.fltGrid) {
@@ -18550,7 +18550,8 @@
 			pagerEl.setAttribute("page-text", this.pageText);
 			pagerEl.setAttribute("of-text", this.ofText);
 			if (!this.hasBtns) pagerEl.setAttribute("buttons", "false");
-			this.setPagerButtons(pagerEl);
+			if (tf.enableIcons) this.setPagerIconLabels(pagerEl);
+			else this.setPagerButtons(pagerEl);
 			if (!this.isEnabled()) pagerEl.setAttribute("disabled", "");
 			targetEl.appendChild(pagerEl);
 			this.pagerEl = pagerEl;
@@ -18671,12 +18672,13 @@
 			].join(" ");
 		}
 		/**
-		* Whether a `btn_*_page_html` value is set
+		* Whether a `btn_*_page_html` value is configured
 		* @return {Boolean} True when any button HTML is configured
 		* @private
 		*/
 		hasBtnHtml() {
-			return Boolean(this.btnFirstPageHtml || this.btnPrevPageHtml || this.btnNextPageHtml || this.btnLastPageHtml);
+			let f = this.config.paging || {};
+			return Boolean(f.btn_first_page_html || f.btn_prev_page_html || f.btn_next_page_html || f.btn_last_page_html);
 		}
 		/**
 		* Set the `btn_*_page_text` captions on the <tf-pager> buttons.
@@ -18703,6 +18705,33 @@
 				}
 			].forEach((btn) => {
 				pagerEl.setAttribute(`${btn.part}-text`, btn.text);
+			});
+		}
+		/**
+		* Name the icon-only <tf-pager> buttons with the legacy titles.
+		* @param {DOMElement} pagerEl <tf-pager> host
+		* @private
+		*/
+		setPagerIconLabels(pagerEl) {
+			[
+				{
+					part: "first",
+					label: "First page"
+				},
+				{
+					part: "prev",
+					label: "Previous page"
+				},
+				{
+					part: "next",
+					label: "Next page"
+				},
+				{
+					part: "last",
+					label: "Last page"
+				}
+			].forEach((btn) => {
+				pagerEl.setAttribute(`accessible-${btn.part}-label`, btn.label);
 			});
 		}
 		/**
@@ -19190,7 +19219,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.18";
+			this.version = "0.7.19";
 			/**
 			* Current year
 			* @type {Number}
