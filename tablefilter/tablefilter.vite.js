@@ -19219,7 +19219,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.19";
+			this.version = "0.7.20";
 			/**
 			* Current year
 			* @type {Number}
