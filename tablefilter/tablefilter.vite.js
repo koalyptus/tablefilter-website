@@ -17914,6 +17914,12 @@
 			*/
 			this.html = defaultsStr(f.html, !tf.enableIcons || this.text ? null : "<input type=\"button\" value=\"\" class=\"" + this.cssClass + "\" title=\"" + this.tooltip + "\" />");
 			/**
+			* Whether the clear button HTML is configured by the consumer
+			* @type {Boolean}
+			* @private
+			*/
+			this.customHtml = Boolean(f.html);
+			/**
 			* Default position in toolbar ('left'|'center'|'right')
 			* @type {String}
 			*/
@@ -17947,7 +17953,7 @@
 			if (this.initialized) return;
 			this.emitter.emit("initializing-feature", this, !isNull(this.targetId));
 			const targetEl = !this.targetId ? tf.feature("toolbar").container(this.toolbarPosition) : elm(this.targetId);
-			if (typeof customElements !== "undefined" && customElements.get("tf-clear-button") && !this.html) this.initCE(targetEl);
+			if (typeof customElements !== "undefined" && customElements.get("tf-clear-button") && !this.customHtml) this.initCE(targetEl);
 			else this.initLegacy(targetEl);
 			/** @inherited */
 			this.initialized = true;
@@ -17962,6 +17968,7 @@
 			let cont = document.createElement("tf-clear-button");
 			cont.className = this.cssClass;
 			if (this.text) cont.setAttribute("text", this.text);
+			else if (!this.tf.enableIcons) cont.setAttribute("text", "");
 			if (this.tooltip) {
 				cont.setAttribute("accessible-label", this.tooltip);
 				cont.setAttribute("title", this.tooltip);
@@ -19282,7 +19289,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.20";
+			this.version = "0.7.21";
 			/**
 			* Current year
 			* @type {Number}
