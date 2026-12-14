@@ -10696,7 +10696,7 @@
 		* Keep the reset option exclusive. The element toggles every option
 		* independently, while the legacy checklist clears the other
 		* selections when the reset item is picked and unchecks the reset
-		* item when another option is picked (checkList.js:391-425).
+		* item when another option is picked (`setItemOption()`).
 		* @param {Number} colIndex Column index
 		* @param {Array} values Selected values reported by the element
 		* @returns {Array} Normalized selection
@@ -10712,8 +10712,8 @@
 			return normalized;
 		}
 		/**
-		* Name the listbox from the column name
-		* (v1-webcomponents-investigation.md:247-289)
+		* Name the listbox from the column name (see the Checklist
+		* Multi-Select Filter section in ROADMAP/v1-webcomponents-investigation.md)
 		* @param {Number} colIndex Column index
 		* @private
 		*/
@@ -10890,8 +10890,8 @@
 		* Return the checklist entries in render order: the reset option,
 		* the optional empty and non-empty options, then the column values.
 		* A `hidden` entry is rendered with `display: none` by the legacy
-		* path and skipped by `<tf-checklist>`, which has no hidden option
-		* state (checkList.js:321-324, :345-347).
+		* path (`addChecks()`) and skipped by `<tf-checklist>`, which has no
+		* hidden option state (`buildCE()`).
 		* @param {Number} colIndex Column index
 		* @returns {Array} Option entries
 		* @private
@@ -11020,7 +11020,7 @@
 		* Select options on a <tf-checklist> host. Values are matched against
 		* the rendered entries the way the legacy `selectOptions()` matches
 		* the checkbox values, and the reset value (`''`) clears the
-		* selection instead of being selected (checkList.js:457-477).
+		* selection instead of being selected.
 		* @param  {Number} colIndex Column index
 		* @param  {Array}  values   Array of option values to select
 		* @private
@@ -19840,9 +19840,9 @@
 			*/
 			this.sortSlc = isUndef(f.sort_select) ? true : defaultsArr(f.sort_select, Boolean(f.sort_select));
 			/**
-			* List of columns implementing filter options sorting in ascending
-			* manner based on column data type
+			* No effect; not read by the dropdown or checklist sorting
 			* @type {Array}
+			* @deprecated The option is removed in #1208
 			*/
 			this.sortFilterOptionsAsc = defaultsArr(f.sort_filter_options_asc, []);
 			/**
