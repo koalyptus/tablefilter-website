@@ -19871,12 +19871,6 @@
 			*/
 			this.sortSlc = isUndef(f.sort_select) ? true : defaultsArr(f.sort_select, Boolean(f.sort_select));
 			/**
-			* No effect; not read by the dropdown or checklist sorting
-			* @type {Array}
-			* @deprecated The option is removed in #1208
-			*/
-			this.sortFilterOptionsAsc = defaultsArr(f.sort_filter_options_asc, []);
-			/**
 			* List of columns implementing filter options sorting in descending
 			* manner based on column data type
 			* @type {Array}
