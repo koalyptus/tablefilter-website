@@ -10,6 +10,22 @@ section: 'examples'
     TableFilter also supports deep linking with the <code>state</code> option.
 </p>
 
+<h2>Check a shared filter link</h2>
+
+<ol>
+    <li>Select <code>ALB</code> in the <strong>ISO</strong> filter below.</li>
+    <li>Copy the full address, including the fragment starting with <code>#</code>.</li>
+    <li>Open it in a fresh browser profile or paste it into a
+        <a href="https://cloudbrowser.tv/browser-sandbox">browser sandbox</a>.
+        The ISO filter should already be set to <code>ALB</code>.</li>
+</ol>
+
+<p>
+    Try the same check on the <a href="persistence.html">persistence example</a>.
+    There, reloading in the original profile keeps the filter, but the copied
+    address has no fragment and the fresh profile starts with an empty filter.
+</p>
+
 {{> countries-table }}
 
 {{> tablefilter-script }}
