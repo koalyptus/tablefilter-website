@@ -672,15 +672,29 @@
 		return trim(node.textContent);
 	};
 	/**
-	* Returns the first text node contained in the supplied node
+	* Returns the first text node contained in the supplied node. A
+	* direct text node wins; nested text is used only when the node has
+	* no direct text child, and form-control subtrees are skipped.
 	* @param  {NodeElement} node node
 	* @return {String}
 	*/
 	var getFirstTextNode = (node) => {
+		let nestedText;
 		for (let i = 0; i < node.childNodes.length; i++) {
 			let n = node.childNodes[i];
 			if (n.nodeType === 3) return n.data;
+			const tagName = n.nodeType === 1 ? n.nodeName.toLowerCase() : "";
+			if (n.nodeType === 1 && isUndef(nestedText) && [
+				"input",
+				"select",
+				"textarea",
+				"button"
+			].indexOf(tagName) < 0) {
+				let text = getFirstTextNode(n);
+				if (!isUndef(text) && text.trim() !== "") nestedText = text;
+			}
 		}
+		return nestedText;
 	};
 	/**
 	* Creates an html element with given collection of attributes
@@ -1175,6 +1189,18 @@
 			* @private
 			*/
 			this.sortHeaderAriaSorts = [];
+			/**
+			* Pre-bridge cursor values, keyed by column index.
+			* @type {Array}
+			* @private
+			*/
+			this.sortHeaderCursors = [];
+			/**
+			* Legacy indicator images, keyed by column index.
+			* @type {Array}
+			* @private
+			*/
+			this.sortHeaderImgs = [];
 			this.enable();
 		}
 		/**
@@ -1253,9 +1279,8 @@
 			if (this.tf.gridLayout || this.tf.responsive) sortHeader.setAttribute("inline-indicator", "");
 			while (cell.firstChild) sortHeader.appendChild(cell.firstChild);
 			cell.appendChild(sortHeader);
-			const handler = (evt) => onclick(evt);
-			this.sortHeaderClickEvts[colIndex] = handler;
-			addEvt(sortHeader, "click", handler);
+			this.sortHeaderClickEvts[colIndex] = onclick;
+			addEvt(sortHeader, "click", onclick);
 			this.sortHeaders[colIndex] = sortHeader;
 		}
 		/**
@@ -1266,9 +1291,11 @@
 		* @private
 		*/
 		initHeaderLegacy(cell, colIndex, onclick) {
+			if (!(colIndex in this.sortHeaderCursors)) this.sortHeaderCursors[colIndex] = cell.style.cursor;
 			cell.style.cursor = "pointer";
 			const img = createElm("img", ["src", this.imgPath + this.imgBlank]);
 			cell.appendChild(img);
+			this.sortHeaderImgs[colIndex] = img;
 			addEvt(cell, "click", onclick);
 		}
 		/**
@@ -1349,10 +1376,13 @@
 						c.removeAttribute("_sortType");
 						continue;
 					}
-					if (c._sortType != null && c._sortType !== "None") {
-						c.removeChild(c.lastChild);
+					let sortType = c.getAttribute("_sortType");
+					if (sortType !== null && sortType !== "None") {
+						const sortImg = adpt.sortHeaderImgs[i];
+						if (sortImg && sortImg.parentNode === c) c.removeChild(sortImg);
 						if (typeof c.removeEventListener !== "undefined") c.removeEventListener("click", stt._headerOnclick, false);
 						else if (typeof c.detachEvent !== "undefined") c.detachEvent("onclick", stt._headerOnclick);
+						if (i in adpt.sortHeaderCursors) c.style.cursor = adpt.sortHeaderCursors[i];
 						c._sortType = null;
 						c.removeAttribute("_sortType");
 					}
@@ -1503,9 +1533,8 @@
 			this.emitter.off(["sort"], bound(this.sortByColumnIndexHandler, this));
 			this.sorted = false;
 			this.stt.destroy();
-			let ids = tf.getFiltersId();
-			for (let idx = 0; idx < ids.length; idx++) {
-				let header = tf.getHeaderElement(idx);
+			tf.eachCol((idx) => {
+				const header = tf.getHeaderElement(idx);
 				const sortHeader = this.sortHeaders[idx];
 				if (sortHeader) {
 					const handler = this.sortHeaderClickEvts[idx];
@@ -1517,15 +1546,17 @@
 					const ariaSort = this.sortHeaderAriaSorts[idx];
 					if (ariaSort === null || ariaSort === void 0) header.removeAttribute("aria-sort");
 					else header.setAttribute("aria-sort", ariaSort);
-					continue;
+					return;
 				}
-				header.style.cursor = "";
-				let img = tag(header, "img");
-				if (img.length === 1) header.removeChild(img[0]);
-			}
+				if (idx in this.sortHeaderCursors) header.style.cursor = this.sortHeaderCursors[idx];
+				const sortImg = this.sortHeaderImgs[idx];
+				if (sortImg && sortImg.parentNode === header) header.removeChild(sortImg);
+			});
 			this.sortHeaders = [];
 			this.sortHeaderClickEvts = [];
 			this.sortHeaderAriaSorts = [];
+			this.sortHeaderCursors = [];
+			this.sortHeaderImgs = [];
 			this.initialized = false;
 		}
 	};
@@ -19468,7 +19499,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.22";
+			this.version = "0.7.23";
 			/**
 			* Current year
 			* @type {Number}
