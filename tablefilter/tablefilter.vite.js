@@ -20437,6 +20437,7 @@
 		*/
 		loadExtension(ext) {
 			if (!ext || !ext.name || this.hasExtension(ext.name)) return;
+			const self = this;
 			let { name, path } = ext;
 			let modulePath;
 			if (name && path) modulePath = ext.path + name;
@@ -20452,9 +20453,9 @@
 			}
 			if (typeof require !== "undefined") try {
 				require(["./" + modulePath], (mod) => {
-					let inst = new mod.default(this, ext);
+					let inst = new mod.default(self, ext);
 					inst.init();
-					this.ExtRegistry[name] = inst;
+					self.ExtRegistry[name] = inst;
 				});
 			} catch (e) {
 				console.warn("TableFilter: extension \"" + name + "\" could not be loaded outside a webpack bundle.");
