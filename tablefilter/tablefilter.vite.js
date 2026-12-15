@@ -16756,8 +16756,7 @@
 		* Removes the grid layout
 		*/
 		destroy() {
-			let tf = this.tf;
-			let tbl = tf.dom();
+			let tbl = this.tf.dom();
 			if (!this.initialized) return;
 			let t = removeElm(tbl);
 			this.tblMainCont.parentNode.insertBefore(t, this.tblMainCont);
@@ -16766,8 +16765,10 @@
 			this.headTblCont = null;
 			this.headTbl = null;
 			this.tblCont = null;
+			let parent = tbl.parentNode;
+			let tblIndex = Array.prototype.indexOf.call(parent.childNodes, tbl);
 			tbl.outerHTML = this.sourceTblHtml;
-			this.tf.tbl = elm(tf.id);
+			this.tf.tbl = parent.childNodes[tblIndex];
 			this.initialized = false;
 		}
 	};
@@ -19499,7 +19500,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.23";
+			this.version = "0.7.24";
 			/**
 			* Current year
 			* @type {Number}
