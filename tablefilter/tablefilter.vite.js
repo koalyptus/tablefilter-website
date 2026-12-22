@@ -12145,12 +12145,42 @@
 		};
 	};
 	//#endregion
+	//#region src/components/attributes.js
+	/**
+	* ARIA attributes that make an element a polite, atomic live region while
+	* keeping its implicit role.
+	* @type {Object}
+	*/
+	var POLITE_LIVE_REGION_ATTRIBUTES = {
+		"aria-live": "polite",
+		"aria-atomic": "true"
+	};
+	POLITE_LIVE_REGION_ATTRIBUTES["aria-live"], POLITE_LIVE_REGION_ATTRIBUTES["aria-atomic"];
+	/**
+	* Set the attributes on an element.
+	* @param {HTMLElement} el Target element
+	* @param {Object} attributes Attribute name/value pairs
+	*/
+	function applyAttributes(el, attributes) {
+		Object.keys(attributes).forEach((name) => {
+			el.setAttribute(name, attributes[name]);
+		});
+	}
+	/**
+	* Mark an element as a polite, atomic live region without changing its role.
+	* @param {HTMLElement} el Element to turn into a live region
+	*/
+	function applyPoliteLiveRegion(el) {
+		applyAttributes(el, POLITE_LIVE_REGION_ATTRIBUTES);
+	}
+	//#endregion
 	//#region src/extensions/colOps/colOps.js
 	var EVENTS$1 = [
 		"after-filtering",
 		"after-page-change",
 		"after-page-length-change"
 	];
+	var SORT_EVENT = "column-sorted";
 	var SUM = "sum";
 	var MEAN = "mean";
 	var MIN = "min";
@@ -12236,9 +12266,17 @@
 		init() {
 			if (this.initialized) return;
 			this.emitter.on(EVENTS$1, bound(this.calcAll, this));
+			this.emitter.on([SORT_EVENT], bound(this.calcOnSort, this));
 			this.calcAll();
 			/** @inherited */
 			this.initialized = true;
+		}
+		/**
+		* Recalculates after sorting when paging is disabled.
+		* @private
+		*/
+		calcOnSort() {
+			if (!this.tf.paging) this.calcAll();
 		}
 		/**
 		* Calculates columns' values
@@ -12300,6 +12338,7 @@
 		* @returns {Number}
 		*/
 		columnCalc(colIndex, operation = SUM, precision) {
+			let tf = this.tf;
 			let excludeRows = this.excludeRows || [];
 			let colValues = tf.getVisibleColumnData(colIndex, false, excludeRows);
 			return Number(this.calc(colValues, operation, precision));
@@ -12435,6 +12474,7 @@
 		writeResult(result = 0, label, writeType = "innerhtml", precision = 2, format = {}) {
 			let labelElm = elm(label);
 			if (!labelElm) return;
+			applyPoliteLiveRegion(labelElm);
 			result = formatNumberValue(result.toFixed(precision), format);
 			switch (writeType.toLowerCase()) {
 				case "innerhtml":
@@ -12473,6 +12513,7 @@
 		destroy() {
 			if (!this.initialized) return;
 			this.emitter.off(EVENTS$1, bound(this.calcAll, this));
+			this.emitter.off([SORT_EVENT], bound(this.calcOnSort, this));
 			this.initialized = false;
 		}
 	};
@@ -20191,7 +20232,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.28";
+			this.version = "0.7.29";
 			/**
 			* Current year
 			* @type {Number}
