@@ -2,13 +2,11 @@
 	typeof exports === "object" && typeof module !== "undefined" ? factory(exports) : typeof define === "function" && define.amd ? define(["exports"], factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, factory(global.TableFilter = {}));
 })(this, function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-	//#region \0rolldown/runtime.js
-	var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
-	//#endregion
-	//#region libs/sortabletable.js?raw
+	// \0rolldown/runtime.js
+	var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
+	// libs/sortabletable.js?raw
 	var sortabletable_default = "/*----------------------------------------------------------------------------\\\n|                            Sortable Table 1.12                              |\n|-----------------------------------------------------------------------------|\n|                         Created by Erik Arvidsson                           |\n|                  (http://webfx.eae.net/contact.html#erik)                   |\n|                      For WebFX (http://webfx.eae.net/)                      |\n|-----------------------------------------------------------------------------|\n| A DOM 1 based script that allows an ordinary HTML table to be sortable.     |\n|-----------------------------------------------------------------------------|\n|                  Copyright (c) 1998 - 2006 Erik Arvidsson                   |\n|-----------------------------------------------------------------------------|\n| Licensed under the Apache License, Version 2.0 (the \"License\"); you may not |\n| use this file except in compliance with the License.  You may obtain a copy |\n| of the License at http://www.apache.org/licenses/LICENSE-2.0                |\n| - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - |\n| Unless  required  by  applicable law or  agreed  to  in  writing,  software |\n| distributed under the License is distributed on an  \"AS IS\" BASIS,  WITHOUT |\n| WARRANTIES OR  CONDITIONS OF ANY KIND,  either express or implied.  See the |\n| License  for the  specific language  governing permissions  and limitations |\n| under the License.                                                          |\n|-----------------------------------------------------------------------------|\n| 2003-01-10 | First version                                                  |\n| 2003-01-19 | Minor changes to the date parsing                              |\n| 2003-01-28 | JScript 5.0 fixes (no support for 'in' operator)               |\n| 2003-02-01 | Sloppy typo like error fixed in getInnerText                   |\n| 2003-07-04 | Added workaround for IE cellIndex bug.                         |\n| 2003-11-09 | The bDescending argument to sort was not correctly working     |\n|            | Using onclick DOM0 event if no support for addEventListener    |\n|            | or attachEvent                                                 |\n| 2004-01-13 | Adding addSortType and removeSortType which makes it a lot     |\n|            | easier to add new, custom sort types.                          |\n| 2004-01-27 | Switch to use descending = false as the default sort order.    |\n|            | Change defaultDescending to suit your needs.                   |\n| 2004-03-14 | Improved sort type None look and feel a bit                    |\n| 2004-08-26 | Made the handling of tBody and tHead more flexible. Now you    |\n|            | can use another tHead or no tHead, and you can chose some      |\n|            | other tBody.                                                   |\n| 2006-04-25 | Changed license to Apache Software License 2.0                 |\n|-----------------------------------------------------------------------------|\n| Created 2003-01-10 | All changes are in the log above. | Updated 2006-04-25 |\n\\----------------------------------------------------------------------------*/\n\n\nfunction SortableTable(oTable, oSortTypes) {\n\n	this.sortTypes = oSortTypes || [];\n\n	this.sortColumn = null;\n	this.descending = null;\n\n	var oThis = this;\n	this._headerOnclick = function (e) {\n		oThis.headerOnclick(e);\n	};\n\n	if (oTable) {\n		this.setTable( oTable );\n		this.document = oTable.ownerDocument || oTable.document;\n	}\n	else {\n		this.document = document;\n	}\n\n\n	// only IE needs this\n	var win = this.document.defaultView || this.document.parentWindow;\n	this._onunload = function () {\n		oThis.destroy();\n	};\n	if (win && typeof win.attachEvent != \"undefined\") {\n		win.attachEvent(\"onunload\", this._onunload);\n	}\n}\n\nSortableTable.gecko = navigator.product == \"Gecko\";\nSortableTable.msie = /msie/i.test(navigator.userAgent);\n// Mozilla is faster when doing the DOM manipulations on\n// an orphaned element. MSIE is not\nSortableTable.removeBeforeSort = SortableTable.gecko;\n\nSortableTable.prototype.onsort = function () {};\n\n// default sort order. true -> descending, false -> ascending\nSortableTable.prototype.defaultDescending = false;\n\n// shared between all instances. This is intentional to allow external files\n// to modify the prototype\nSortableTable.prototype._sortTypeInfo = {};\n\nSortableTable.prototype.setTable = function (oTable) {\n	if ( this.tHead )\n		this.uninitHeader();\n	this.element = oTable;\n	this.setTHead( oTable.tHead );\n	this.setTBody( oTable.tBodies[0] );\n};\n\nSortableTable.prototype.setTHead = function (oTHead) {\n	if (this.tHead && this.tHead != oTHead )\n		this.uninitHeader();\n	this.tHead = oTHead;\n	this.initHeader( this.sortTypes );\n};\n\nSortableTable.prototype.setTBody = function (oTBody) {\n	this.tBody = oTBody;\n};\n\nSortableTable.prototype.setSortTypes = function ( oSortTypes ) {\n	if ( this.tHead )\n		this.uninitHeader();\n	this.sortTypes = oSortTypes || [];\n	if ( this.tHead )\n		this.initHeader( this.sortTypes );\n};\n\n// adds arrow containers and events\n// also binds sort type to the header cells so that reordering columns does\n// not break the sort types\nSortableTable.prototype.initHeader = function (oSortTypes) {\n	if (!this.tHead) return;\n	var cells = this.tHead.rows[0].cells;\n	var doc = this.tHead.ownerDocument || this.tHead.document;\n	this.sortTypes = oSortTypes || [];\n	var l = cells.length;\n	var img, c;\n	for (var i = 0; i < l; i++) {\n		c = cells[i];\n		if (this.sortTypes[i] != null && this.sortTypes[i] != \"None\") {\n			img = doc.createElement(\"IMG\");\n			img.src = \"images/blank.png\";\n			c.appendChild(img);\n			if (this.sortTypes[i] != null)\n				c._sortType = this.sortTypes[i];\n			if (typeof c.addEventListener != \"undefined\")\n				c.addEventListener(\"click\", this._headerOnclick, false);\n			else if (typeof c.attachEvent != \"undefined\")\n				c.attachEvent(\"onclick\", this._headerOnclick);\n			else\n				c.onclick = this._headerOnclick;\n		}\n		else\n		{\n			c.setAttribute( \"_sortType\", oSortTypes[i] );\n			c._sortType = \"None\";\n		}\n	}\n	this.updateHeaderArrows();\n};\n\n// remove arrows and events\nSortableTable.prototype.uninitHeader = function () {\n	if (!this.tHead) return;\n	var cells = this.tHead.rows[0].cells;\n	var l = cells.length;\n	var c;\n	for (var i = 0; i < l; i++) {\n		c = cells[i];\n		if (c._sortType != null && c._sortType != \"None\") {\n			c.removeChild(c.lastChild);\n			if (typeof c.removeEventListener != \"undefined\")\n				c.removeEventListener(\"click\", this._headerOnclick, false);\n			else if (typeof c.detachEvent != \"undefined\")\n				c.detachEvent(\"onclick\", this._headerOnclick);\n			c._sortType = null;\n			c.removeAttribute( \"_sortType\" );\n		}\n	}\n};\n\nSortableTable.prototype.updateHeaderArrows = function () {\n	if (!this.tHead) return;\n	var cells = this.tHead.rows[0].cells;\n	var l = cells.length;\n	var img;\n	for (var i = 0; i < l; i++) {\n		if (cells[i]._sortType != null && cells[i]._sortType != \"None\") {\n			img = cells[i].lastChild;\n			if (i == this.sortColumn)\n				img.className = \"sort-arrow \" + (this.descending ? \"descending\" : \"ascending\");\n			else\n				img.className = \"sort-arrow\";\n		}\n	}\n};\n\nSortableTable.prototype.headerOnclick = function (e) {\n	// find TD element\n	var el = e.target || e.srcElement;\n	while (el.tagName != \"TD\")\n		el = el.parentNode;\n\n	this.sort(SortableTable.msie ? SortableTable.getCellIndex(el) : el.cellIndex);\n};\n\n// IE returns wrong cellIndex when columns are hidden\nSortableTable.getCellIndex = function (oTd) {\n	var cells = oTd.parentNode.childNodes\n	var l = cells.length;\n	var i;\n	for (i = 0; cells[i] != oTd && i < l; i++)\n		;\n	return i;\n};\n\nSortableTable.prototype.getSortType = function (nColumn) {\n	return this.sortTypes[nColumn] || \"String\";\n};\n\n// only nColumn is required\n// if bDescending is left out the old value is taken into account\n// if sSortType is left out the sort type is found from the sortTypes array\n\nSortableTable.prototype.sort = function (nColumn, bDescending, sSortType) {\n	if (!this.tBody) return;\n	if (sSortType == null)\n		sSortType = this.getSortType(nColumn);\n\n	// exit if None\n	if (sSortType == \"None\")\n		return;\n\n	if (bDescending == null) {\n		if (this.sortColumn != nColumn)\n			this.descending = this.defaultDescending;\n		else\n			this.descending = !this.descending;\n	}\n	else\n		this.descending = bDescending;\n\n	this.sortColumn = nColumn;\n\n	if (typeof this.onbeforesort == \"function\")\n		this.onbeforesort();\n\n	var f = this.getSortFunction(sSortType, nColumn);\n	var a = this.getCache(sSortType, nColumn);\n	var tBody = this.tBody;\n\n	a.sort(f);\n\n	if (this.descending)\n		a.reverse();\n\n	if (SortableTable.removeBeforeSort) {\n		// remove from doc\n		var nextSibling = tBody.nextSibling;\n		var p = tBody.parentNode;\n		p.removeChild(tBody);\n	}\n\n	// insert in the new order\n	var l = a.length;\n	for (var i = 0; i < l; i++)\n		tBody.appendChild(a[i].element);\n\n	if (SortableTable.removeBeforeSort) {\n		// insert into doc\n		p.insertBefore(tBody, nextSibling);\n	}\n\n	this.updateHeaderArrows();\n\n	this.destroyCache(a);\n\n	if (typeof this.onsort == \"function\")\n		this.onsort();\n};\n\nSortableTable.prototype.asyncSort = function (nColumn, bDescending, sSortType) {\n	var oThis = this;\n	this._asyncsort = function () {\n		oThis.sort(nColumn, bDescending, sSortType);\n	};\n	window.setTimeout(this._asyncsort, 1);\n};\n\nSortableTable.prototype.getCache = function (sType, nColumn) {\n	if (!this.tBody) return [];\n	var rows = this.tBody.rows;\n	var l = rows.length;\n	var a = new Array(l);\n	var r;\n	for (var i = 0; i < l; i++) {\n		r = rows[i];\n		a[i] = {\n			value:		this.getRowValue(r, sType, nColumn),\n			element:	r\n		};\n	};\n	return a;\n};\n\nSortableTable.prototype.destroyCache = function (oArray) {\n	var l = oArray.length;\n	for (var i = 0; i < l; i++) {\n		oArray[i].value = null;\n		oArray[i].element = null;\n		oArray[i] = null;\n	}\n};\n\nSortableTable.prototype.getRowValue = function (oRow, sType, nColumn) {\n	// if we have defined a custom getRowValue use that\n	if (this._sortTypeInfo[sType] && this._sortTypeInfo[sType].getRowValue)\n		return this._sortTypeInfo[sType].getRowValue(oRow, nColumn);\n\n	var s;\n	var c = oRow.cells[nColumn];\n	if (typeof c.innerText != \"undefined\")\n		s = c.innerText;\n	else\n		s = SortableTable.getInnerText(c);\n	return this.getValueFromString(s, sType);\n};\n\nSortableTable.getInnerText = function (oNode) {\n	var s = \"\";\n	var cs = oNode.childNodes;\n	var l = cs.length;\n	for (var i = 0; i < l; i++) {\n		switch (cs[i].nodeType) {\n			case 1: //ELEMENT_NODE\n				s += SortableTable.getInnerText(cs[i]);\n				break;\n			case 3:	//TEXT_NODE\n				s += cs[i].nodeValue;\n				break;\n		}\n	}\n	return s;\n};\n\nSortableTable.prototype.getValueFromString = function (sText, sType) {\n	if (this._sortTypeInfo[sType])\n		return this._sortTypeInfo[sType].getValueFromString( sText );\n	return sText;\n	/*\n	switch (sType) {\n		case \"Number\":\n			return Number(sText);\n		case \"CaseInsensitiveString\":\n			return sText.toUpperCase();\n		case \"Date\":\n			var parts = sText.split(\"-\");\n			var d = new Date(0);\n			d.setFullYear(parts[0]);\n			d.setDate(parts[2]);\n			d.setMonth(parts[1] - 1);\n			return d.valueOf();\n	}\n	return sText;\n	*/\n	};\n\nSortableTable.prototype.getSortFunction = function (sType, nColumn) {\n	if (this._sortTypeInfo[sType])\n		return this._sortTypeInfo[sType].compare;\n	return SortableTable.basicCompare;\n};\n\nSortableTable.prototype.destroy = function () {\n	this.uninitHeader();\n	var win = this.document.parentWindow;\n	if (win && typeof win.detachEvent != \"undefined\") {	// only IE needs this\n		win.detachEvent(\"onunload\", this._onunload);\n	}\n	this._onunload = null;\n	this.element = null;\n	this.tHead = null;\n	this.tBody = null;\n	this.document = null;\n	this._headerOnclick = null;\n	this.sortTypes = null;\n	this._asyncsort = null;\n	this.onsort = null;\n};\n\n// Adds a sort type to all instance of SortableTable\n// sType : String - the identifier of the sort type\n// fGetValueFromString : function ( s : string ) : T - A function that takes a\n//    string and casts it to a desired format. If left out the string is just\n//    returned\n// fCompareFunction : function ( n1 : T, n2 : T ) : Number - A normal JS sort\n//    compare function. Takes two values and compares them. If left out less than,\n//    <, compare is used\n// fGetRowValue : function( oRow : HTMLTRElement, nColumn : int ) : T - A function\n//    that takes the row and the column index and returns the value used to compare.\n//    If left out then the innerText is first taken for the cell and then the\n//    fGetValueFromString is used to convert that string the desired value and type\n\nSortableTable.prototype.addSortType = function (sType, fGetValueFromString, fCompareFunction, fGetRowValue) {\n	this._sortTypeInfo[sType] = {\n		type:				sType,\n		getValueFromString:	fGetValueFromString || SortableTable.idFunction,\n		compare:			fCompareFunction || SortableTable.basicCompare,\n		getRowValue:		fGetRowValue\n	};\n};\n\n// this removes the sort type from all instances of SortableTable\nSortableTable.prototype.removeSortType = function (sType) {\n	delete this._sortTypeInfo[sType];\n};\n\nSortableTable.basicCompare = function compare(n1, n2) {\n	if (n1.value < n2.value)\n		return -1;\n	if (n2.value < n1.value)\n		return 1;\n	return 0;\n};\n\nSortableTable.idFunction = function (x) {\n	return x;\n};\n\nSortableTable.toUpperCase = function (s) {\n	return s.toUpperCase();\n};\n\nSortableTable.toDate = function (s) {\n	var parts = s.split(\"-\");\n	var d = new Date(0);\n	d.setFullYear(parts[0]);\n	d.setDate(parts[2]);\n	d.setMonth(parts[1] - 1);\n	return d.valueOf();\n};\n\n\n// add sort types\nSortableTable.prototype.addSortType(\"Number\", Number);\nSortableTable.prototype.addSortType(\"CaseInsensitiveString\", SortableTable.toUpperCase);\nSortableTable.prototype.addSortType(\"Date\", SortableTable.toDate);\nSortableTable.prototype.addSortType(\"String\");\n// None is a special case\n";
-	//#endregion
-	//#region src/string.js
+	// src/string.js
 	var import_diacritics = (/* @__PURE__ */ __commonJSMin(((exports) => {
 		exports.remove = removeDiacritics;
 		var replacementList = [
@@ -465,8 +463,8 @@
 		let regexp;
 		let modifier = caseSensitive ? "g" : "gi";
 		if (ignoreDiacritics) {
-			term = (0, import_diacritics.remove)(term);
-			data = (0, import_diacritics.remove)(data);
+			term = import_diacritics.remove(term);
+			data = import_diacritics.remove(data);
 		}
 		if (exactMatch) regexp = new RegExp("(^\\s*)" + rgxEsc(term) + "(\\s*$)", modifier);
 		else regexp = new RegExp(rgxEsc(term), modifier);
@@ -498,8 +496,7 @@
 		const chr4 = () => Math.random().toString(16).slice(-4);
 		return chr4() + chr4() + "-" + chr4() + "-" + chr4() + "-" + chr4() + "-" + chr4() + chr4() + chr4();
 	};
-	//#endregion
-	//#region src/feature.js
+	// src/feature.js
 	var NOT_IMPLEMENTED = "Not implemented.";
 	/**
 	* Base class defining the interface of a TableFilter feature
@@ -585,8 +582,7 @@
 			return this.enabled === true;
 		}
 	};
-	//#endregion
-	//#region src/types.js
+	// src/types.js
 	/**
 	* Types utilities
 	*/
@@ -650,14 +646,12 @@
 	* @return {Boolean}
 	*/
 	var isEmpty = (obj) => isUndef(obj) || isNull(obj) || obj.length === 0;
-	//#endregion
-	//#region src/root.js
+	// src/root.js
 	/**
 	* Export window or global object depending on the environment
 	*/
 	var root = typeof self === "object" && self.self === self && self || typeof global === "object" && global.global === global && global || void 0;
-	//#endregion
-	//#region src/dom.js
+	// src/dom.js
 	/**
 	* DOM utilities
 	*/
@@ -810,8 +804,7 @@
 	function supportsClassList() {
 		return doc$2.documentElement.classList;
 	}
-	//#endregion
-	//#region src/event.js
+	// src/event.js
 	/**
 	* DOM event utilities
 	*/
@@ -902,8 +895,7 @@
 		if (!scope[boundFnName]) scope[boundFnName] = fn.bind(scope);
 		return scope[boundFnName];
 	}
-	//#endregion
-	//#region src/number.js
+	// src/number.js
 	/**
 	* Formats a numeric value with configurable separators and affixes.
 	*
@@ -974,8 +966,7 @@
 		let unformatted = parseFloat(("" + value).replace(/\((.*)\)/, "-$1").replace(regex, "").replace(decimal, "."));
 		return !isNaN(unformatted) ? unformatted : 0;
 	};
-	//#endregion
-	//#region src/const.js
+	// src/const.js
 	/**
 	* Filter types
 	*/
@@ -1027,8 +1018,7 @@
 	* @type {String}
 	*/
 	var IP_ADDRESS = "ipaddress";
-	//#endregion
-	//#region src/settings.js
+	// src/settings.js
 	/** Configuration settings helpers  */
 	/**
 	* If passed value is not of boolean type return the default value
@@ -1070,8 +1060,7 @@
 	* @return {Function|Any}
 	*/
 	var defaultsFn = (val, defaultVal) => isFn(val) ? val : defaultVal;
-	//#endregion
-	//#region src/extensions/sort/adapterSortabletable.js
+	// src/extensions/sort/adapterSortabletable.js
 	var SORT_HEADER_TAG = "tf-sort-header";
 	/**
 	* SortableTable Adapter module
@@ -1577,15 +1566,11 @@
 		else if (aa < bb) return -1;
 		else return 1;
 	}
-	//#endregion
-	//#region src/extensions/sort/sort.js
+	// src/extensions/sort/sort.js
 	if (typeof SortableTable === "undefined") (0, eval)(sortabletable_default);
-	if (!root.SortableTable) {
-		if (typeof require !== "undefined") {}
-	}
+	root.SortableTable;
 	var sort_default = AdapterSortableTable;
-	//#endregion
-	//#region src/modules/toolbar.js
+	// src/modules/toolbar.js
 	var EVENTS$2 = ["initializing-feature", "initializing-extension"];
 	/** Left position in toolbar */
 	var LEFT = "left";
@@ -1745,8 +1730,7 @@
 		}
 	};
 	Toolbar.meta = { alwaysInstantiate: true };
-	//#endregion
-	//#region node_modules/dompurify/dist/purify.es.mjs
+	// node_modules/dompurify/dist/purify.es.mjs
 	/*! @license DOMPurify 3.5.1 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.5.1/LICENSE */
 	function _OverloadYield(e, d) {
 		this.v = e, this.k = d;
@@ -4390,8 +4374,7 @@
 		return DOMPurify;
 	}
 	var purify_default = createDOMPurify();
-	//#endregion
-	//#region src/sanitize.js
+	// src/sanitize.js
 	/**
 	* HTML sanitising for config-supplied markup.
 	*
@@ -4414,15 +4397,13 @@
 	* @returns {String} Sanitised markup
 	*/
 	var sanitizeHtml = (html) => purify_default.sanitize(html == null ? "" : String(html));
-	//#endregion
-	//#region src/components/focusable.js
+	// src/components/focusable.js
 	/**
 	* Selector matching focusable controls in slotted trigger markup.
 	* @type {String}
 	*/
 	var FOCUSABLE = "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])";
-	//#endregion
-	//#region src/extensions/colsVisibility/colsVisibility.js
+	// src/extensions/colsVisibility/colsVisibility.js
 	/**
 	* Default CSS class names of the legacy columns manager markup. The
 	* element reproduces these looks in its shadow parts, so a configured
@@ -5196,9 +5177,8 @@
 			});
 		}
 	};
-	//#endregion
-	//#region node_modules/sugar-core/sugar-core.js
-	var require_sugar_core = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	// node_modules/sugar-core/sugar-core.js
+	var require_sugar_core = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 		(function() {
 			"use strict";
 			/***
@@ -5903,7 +5883,7 @@
 				while (chr = obj.charAt(i)) obj[i++] = chr;
 			}
 			function isArrayIndex(n) {
-				return n >>> 0 == n && n != 4294967295;
+				return n >>> 0 == n && n != 0xffffffff;
 			}
 			function iterateOverSparseArray(arr, fn, fromIndex, loop) {
 				var indexes = getSparseArrayIndexes(arr, fromIndex, loop), index;
@@ -6414,10 +6394,9 @@
 					return this.toISOString(key);
 				}
 			}, !hasISOSupport());
-		}).call(exports);
+		}).call(this$1);
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/EnglishLocaleBaseDefinition.js
+	// node_modules/sugar-date/date/var/EnglishLocaleBaseDefinition.js
 	var require_EnglishLocaleBaseDefinition = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			"code": "en",
@@ -6539,8 +6518,7 @@
 			]
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/coreUtilityAliases.js
+	// node_modules/sugar-date/common/var/coreUtilityAliases.js
 	var require_coreUtilityAliases = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		module.exports = {
@@ -6553,8 +6531,7 @@
 			mapNativeToChainable: Sugar.util.mapNativeToChainable
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/simpleMerge.js
+	// node_modules/sugar-date/common/internal/simpleMerge.js
 	var require_simpleMerge = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var forEachProperty = require_coreUtilityAliases().forEachProperty;
 		function simpleMerge(target, source) {
@@ -6565,8 +6542,7 @@
 		}
 		module.exports = simpleMerge;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/simpleClone.js
+	// node_modules/sugar-date/common/internal/simpleClone.js
 	var require_simpleClone = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var simpleMerge = require_simpleMerge();
 		function simpleClone(obj) {
@@ -6574,8 +6550,7 @@
 		}
 		module.exports = simpleClone;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getEnglishVariant.js
+	// node_modules/sugar-date/date/internal/getEnglishVariant.js
 	var require_getEnglishVariant = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var EnglishLocaleBaseDefinition = require_EnglishLocaleBaseDefinition();
 		var simpleMerge = require_simpleMerge();
@@ -6585,8 +6560,7 @@
 		}
 		module.exports = getEnglishVariant;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/BritishEnglishDefinition.js
+	// node_modules/sugar-date/date/var/BritishEnglishDefinition.js
 	var require_BritishEnglishDefinition = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = require_getEnglishVariant()({
 			"short": "{dd}/{MM}/{yyyy}",
@@ -6596,8 +6570,7 @@
 			"stamp": "{Dow} {d} {Mon} {yyyy} {time}"
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/AmericanEnglishDefinition.js
+	// node_modules/sugar-date/date/var/AmericanEnglishDefinition.js
 	var require_AmericanEnglishDefinition = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = require_getEnglishVariant()({
 			"mdy": true,
@@ -6611,8 +6584,7 @@
 			"time": "{h}:{mm} {TT}"
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/CanadianEnglishDefinition.js
+	// node_modules/sugar-date/date/var/CanadianEnglishDefinition.js
 	var require_CanadianEnglishDefinition = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = require_getEnglishVariant()({
 			"short": "{yyyy}-{MM}-{dd}",
@@ -6622,8 +6594,7 @@
 			"stamp": "{Dow} {d} {Mon} {yyyy} {time}"
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/LazyLoadedLocales.js
+	// node_modules/sugar-date/date/var/LazyLoadedLocales.js
 	var require_LazyLoadedLocales = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var BritishEnglishDefinition = require_BritishEnglishDefinition();
 		module.exports = {
@@ -6633,8 +6604,7 @@
 			"en-CA": require_CanadianEnglishDefinition()
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/LOCALE_ARRAY_FIELDS.js
+	// node_modules/sugar-date/date/var/LOCALE_ARRAY_FIELDS.js
 	var require_LOCALE_ARRAY_FIELDS = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = [
 			"months",
@@ -6653,16 +6623,14 @@
 			"modifiers"
 		];
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/ISODefaults.js
+	// node_modules/sugar-date/date/var/ISODefaults.js
 	var require_ISODefaults = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			ISO_FIRST_DAY_OF_WEEK: 1,
 			ISO_FIRST_DAY_OF_WEEK_YEAR: 4
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/CoreParsingTokens.js
+	// node_modules/sugar-date/date/var/CoreParsingTokens.js
 	var require_CoreParsingTokens = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			"yyyy": {
@@ -6726,8 +6694,7 @@
 			"timestamp": { src: "\\d+" }
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/CoreParsingFormats.js
+	// node_modules/sugar-date/date/var/CoreParsingFormats.js
 	var require_CoreParsingFormats = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = [
 			{ src: "{MM}[-.\\/]{yyyy}" },
@@ -6752,8 +6719,7 @@
 			{ src: "{iyyyy}(?:-?{MM}(?:-?{dd}(?:T{ihh}(?::?{imm}(?::?{ss})?)?)?)?)?{tzOffset?}" }
 		];
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/LocalizedParsingTokens.js
+	// node_modules/sugar-date/date/var/LocalizedParsingTokens.js
 	var require_LocalizedParsingTokens = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			"year": {
@@ -6780,8 +6746,7 @@
 			}
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/map.js
+	// node_modules/sugar-date/common/internal/map.js
 	var require_map = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function map(arr, fn) {
 			var result = [];
@@ -6790,8 +6755,7 @@
 		}
 		module.exports = map;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/filter.js
+	// node_modules/sugar-date/common/internal/filter.js
 	var require_filter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function filter(arr, fn) {
 			var result = [];
@@ -6803,16 +6767,14 @@
 		}
 		module.exports = filter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/isArrayIndex.js
+	// node_modules/sugar-date/common/internal/isArrayIndex.js
 	var require_isArrayIndex = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function isArrayIndex(n) {
-			return n >>> 0 == n && n != 4294967295;
+			return n >>> 0 == n && n != 0xffffffff;
 		}
 		module.exports = isArrayIndex;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/getSparseArrayIndexes.js
+	// node_modules/sugar-date/common/internal/getSparseArrayIndexes.js
 	var require_getSparseArrayIndexes = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isArrayIndex = require_isArrayIndex();
 		function getSparseArrayIndexes(arr, fromIndex, loop, fromRight) {
@@ -6830,8 +6792,7 @@
 		}
 		module.exports = getSparseArrayIndexes;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/iterateOverSparseArray.js
+	// node_modules/sugar-date/common/internal/iterateOverSparseArray.js
 	var require_iterateOverSparseArray = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getSparseArrayIndexes = require_getSparseArrayIndexes();
 		function iterateOverSparseArray(arr, fn, fromIndex, loop) {
@@ -6844,8 +6805,7 @@
 		}
 		module.exports = iterateOverSparseArray;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/forEach.js
+	// node_modules/sugar-date/common/internal/forEach.js
 	var require_forEach = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var iterateOverSparseArray = require_iterateOverSparseArray();
 		function forEach(arr, fn) {
@@ -6856,16 +6816,14 @@
 		}
 		module.exports = forEach;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/isDefined.js
+	// node_modules/sugar-date/common/internal/isDefined.js
 	var require_isDefined = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function isDefined(o) {
 			return o !== void 0;
 		}
 		module.exports = isDefined;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/CommonChars.js
+	// node_modules/sugar-date/common/var/CommonChars.js
 	var require_CommonChars = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			HALF_WIDTH_ZERO: 48,
@@ -6877,8 +6835,7 @@
 			CLOSE_BRACE: "}"
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/commaSplit.js
+	// node_modules/sugar-date/common/internal/commaSplit.js
 	var require_commaSplit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var HALF_WIDTH_COMMA = require_CommonChars().HALF_WIDTH_COMMA;
 		function commaSplit(str) {
@@ -6886,13 +6843,11 @@
 		}
 		module.exports = commaSplit;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/NATIVE_TYPES.js
+	// node_modules/sugar-date/common/var/NATIVE_TYPES.js
 	var require_NATIVE_TYPES = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = "Boolean Number String Date RegExp Function Array Error Set Map";
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/isClass.js
+	// node_modules/sugar-date/common/internal/isClass.js
 	var require_isClass = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var classToString = require_coreUtilityAliases().classToString;
 		function isClass(obj, className, str) {
@@ -6901,24 +6856,21 @@
 		}
 		module.exports = isClass;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/spaceSplit.js
+	// node_modules/sugar-date/common/internal/spaceSplit.js
 	var require_spaceSplit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function spaceSplit(str) {
 			return str.split(" ");
 		}
 		module.exports = spaceSplit;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/isObjectType.js
+	// node_modules/sugar-date/common/internal/isObjectType.js
 	var require_isObjectType = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function isObjectType(obj, type) {
 			return !!obj && (type || typeof obj) === "object";
 		}
 		module.exports = isObjectType;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/hasOwnEnumeratedProperties.js
+	// node_modules/sugar-date/common/internal/hasOwnEnumeratedProperties.js
 	var require_hasOwnEnumeratedProperties = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var hasOwn = require_coreUtilityAliases().hasOwn;
 		function hasOwnEnumeratedProperties(obj) {
@@ -6931,8 +6883,7 @@
 		}
 		module.exports = hasOwnEnumeratedProperties;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/hasValidPlainObjectPrototype.js
+	// node_modules/sugar-date/common/internal/hasValidPlainObjectPrototype.js
 	var require_hasValidPlainObjectPrototype = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var hasOwn = require_coreUtilityAliases().hasOwn;
 		function hasValidPlainObjectPrototype(obj) {
@@ -6942,8 +6893,7 @@
 		}
 		module.exports = hasValidPlainObjectPrototype;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/isPlainObject.js
+	// node_modules/sugar-date/common/internal/isPlainObject.js
 	var require_isPlainObject = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isClass = require_isClass();
 		var isObjectType = require_isObjectType();
@@ -6954,8 +6904,7 @@
 		}
 		module.exports = isPlainObject;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/classChecks.js
+	// node_modules/sugar-date/common/var/classChecks.js
 	var require_classChecks = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var NATIVE_TYPES = require_NATIVE_TYPES();
 		var forEach = require_forEach();
@@ -7053,8 +7002,7 @@
 			isError
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/mathAliases.js
+	// node_modules/sugar-date/common/var/mathAliases.js
 	var require_mathAliases = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			abs: Math.abs,
@@ -7066,16 +7014,14 @@
 			round: Math.round
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/isUndefined.js
+	// node_modules/sugar-date/common/internal/isUndefined.js
 	var require_isUndefined = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function isUndefined(o) {
 			return o === void 0;
 		}
 		module.exports = isUndefined;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/getOrdinalSuffix.js
+	// node_modules/sugar-date/common/internal/getOrdinalSuffix.js
 	var require_getOrdinalSuffix = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function getOrdinalSuffix(num) {
 			if (num >= 11 && num <= 13) return "th";
@@ -7088,8 +7034,7 @@
 		}
 		module.exports = getOrdinalSuffix;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getArrayWithOffset.js
+	// node_modules/sugar-date/date/internal/getArrayWithOffset.js
 	var require_getArrayWithOffset = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function getArrayWithOffset(arr, n, alternate, offset) {
 			var val;
@@ -7098,8 +7043,7 @@
 		}
 		module.exports = getArrayWithOffset;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getRegNonCapturing.js
+	// node_modules/sugar-date/date/internal/getRegNonCapturing.js
 	var require_getRegNonCapturing = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function getRegNonCapturing(src, opt) {
 			if (src.length > 1) src = "(?:" + src + ")";
@@ -7108,13 +7052,11 @@
 		}
 		module.exports = getRegNonCapturing;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/PRIVATE_PROP_PREFIX.js
+	// node_modules/sugar-date/common/var/PRIVATE_PROP_PREFIX.js
 	var require_PRIVATE_PROP_PREFIX = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = "_sugar_";
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/privatePropertyAccessor.js
+	// node_modules/sugar-date/common/internal/privatePropertyAccessor.js
 	var require_privatePropertyAccessor = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var PRIVATE_PROP_PREFIX = require_PRIVATE_PROP_PREFIX();
 		var setProperty = require_coreUtilityAliases().setProperty;
@@ -7130,13 +7072,11 @@
 		}
 		module.exports = privatePropertyAccessor;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/_utc.js
+	// node_modules/sugar-date/common/var/_utc.js
 	var require__utc = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = require_privatePropertyAccessor()("utc");
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/callDateGet.js
+	// node_modules/sugar-date/common/internal/callDateGet.js
 	var require_callDateGet = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var _utc = require__utc();
 		function callDateGet(d, method) {
@@ -7144,8 +7084,7 @@
 		}
 		module.exports = callDateGet;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getYear.js
+	// node_modules/sugar-date/date/internal/getYear.js
 	var require_getYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateGet = require_callDateGet();
 		function getYear(d) {
@@ -7153,8 +7092,7 @@
 		}
 		module.exports = getYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getMonth.js
+	// node_modules/sugar-date/date/internal/getMonth.js
 	var require_getMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateGet = require_callDateGet();
 		function getMonth(d) {
@@ -7162,8 +7100,7 @@
 		}
 		module.exports = getMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getDaysInMonth.js
+	// node_modules/sugar-date/date/internal/getDaysInMonth.js
 	var require_getDaysInMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getYear = require_getYear();
 		var getMonth = require_getMonth();
@@ -7173,8 +7110,7 @@
 		}
 		module.exports = getDaysInMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/DateUnits.js
+	// node_modules/sugar-date/date/var/DateUnits.js
 	var require_DateUnits = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getDaysInMonth = require_getDaysInMonth();
 		module.exports = [
@@ -7240,8 +7176,7 @@
 			}
 		];
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/DateUnitIndexes.js
+	// node_modules/sugar-date/date/var/DateUnitIndexes.js
 	var require_DateUnitIndexes = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			HOURS_INDEX: 3,
@@ -7251,8 +7186,7 @@
 			YEAR_INDEX: 7
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/iterateOverDateUnits.js
+	// node_modules/sugar-date/date/internal/iterateOverDateUnits.js
 	var require_iterateOverDateUnits = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnits = require_DateUnits();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -7265,8 +7199,7 @@
 		}
 		module.exports = iterateOverDateUnits;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/escapeRegExp.js
+	// node_modules/sugar-date/common/internal/escapeRegExp.js
 	var require_escapeRegExp = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isString = require_classChecks().isString;
 		function escapeRegExp(str) {
@@ -7275,8 +7208,7 @@
 		}
 		module.exports = escapeRegExp;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/arrayToRegAlternates.js
+	// node_modules/sugar-date/date/internal/arrayToRegAlternates.js
 	var require_arrayToRegAlternates = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var map = require_map();
 		var escapeRegExp = require_escapeRegExp();
@@ -7288,21 +7220,18 @@
 		}
 		module.exports = arrayToRegAlternates;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/chr.js
+	// node_modules/sugar-date/common/var/chr.js
 	var require_chr = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = String.fromCharCode;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/allCharsReg.js
+	// node_modules/sugar-date/common/internal/allCharsReg.js
 	var require_allCharsReg = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function allCharsReg(src) {
 			return RegExp("[" + src + "]", "g");
 		}
 		module.exports = allCharsReg;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/fullwidthNumberHelpers.js
+	// node_modules/sugar-date/common/var/fullwidthNumberHelpers.js
 	var require_fullwidthNumberHelpers = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var CommonChars = require_CommonChars();
 		var chr = require_chr();
@@ -7336,8 +7265,7 @@
 			fullWidthNumbers
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/trunc.js
+	// node_modules/sugar-date/common/var/trunc.js
 	var require_trunc = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var mathAliases = require_mathAliases();
 		var ceil = mathAliases.ceil;
@@ -7347,8 +7275,7 @@
 			return n < 0 ? ceil(n) : floor(n);
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/withPrecision.js
+	// node_modules/sugar-date/common/internal/withPrecision.js
 	var require_withPrecision = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var mathAliases = require_mathAliases();
 		var abs = mathAliases.abs;
@@ -7362,8 +7289,7 @@
 		}
 		module.exports = withPrecision;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getAdjustedUnit.js
+	// node_modules/sugar-date/date/internal/getAdjustedUnit.js
 	var require_getAdjustedUnit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var mathAliases = require_mathAliases();
 		var iterateOverDateUnits = require_iterateOverDateUnits();
@@ -7385,8 +7311,7 @@
 		}
 		module.exports = getAdjustedUnit;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getAdjustedUnitForNumber.js
+	// node_modules/sugar-date/date/internal/getAdjustedUnitForNumber.js
 	var require_getAdjustedUnitForNumber = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var trunc = require_trunc();
 		var withPrecision = require_withPrecision();
@@ -7398,8 +7323,7 @@
 		}
 		module.exports = getAdjustedUnitForNumber;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getParsingTokenWithSuffix.js
+	// node_modules/sugar-date/date/internal/getParsingTokenWithSuffix.js
 	var require_getParsingTokenWithSuffix = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocalizedParsingTokens = require_LocalizedParsingTokens();
 		var getRegNonCapturing = require_getRegNonCapturing();
@@ -7412,8 +7336,7 @@
 		}
 		module.exports = getParsingTokenWithSuffix;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getNewLocale.js
+	// node_modules/sugar-date/date/internal/getNewLocale.js
 	var require_getNewLocale = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LOCALE_ARRAY_FIELDS = require_LOCALE_ARRAY_FIELDS();
 		var ISODefaults = require_ISODefaults();
@@ -7766,8 +7689,7 @@
 		}
 		module.exports = getNewLocale;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/LocaleHelpers.js
+	// node_modules/sugar-date/date/var/LocaleHelpers.js
 	var require_LocaleHelpers = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LazyLoadedLocales = require_LazyLoadedLocales();
 		var AmericanEnglishDefinition = require_AmericanEnglishDefinition();
@@ -7818,8 +7740,7 @@
 			localeManager
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addLocale.js
+	// node_modules/sugar-date/date/addLocale.js
 	var require_addLocale = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var localeManager = require_LocaleHelpers().localeManager;
@@ -7828,26 +7749,22 @@
 		} });
 		module.exports = Sugar.Date.addLocale;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/MINUTES.js
+	// node_modules/sugar-date/date/var/MINUTES.js
 	var require_MINUTES = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = 6e4;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/ABBREVIATED_YEAR_REG.js
+	// node_modules/sugar-date/date/var/ABBREVIATED_YEAR_REG.js
 	var require_ABBREVIATED_YEAR_REG = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = /^'?(\d{1,2})$/;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/tzOffset.js
+	// node_modules/sugar-date/date/internal/tzOffset.js
 	var require_tzOffset = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function tzOffset(d) {
 			return d.getTimezoneOffset();
 		}
 		module.exports = tzOffset;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/callDateSet.js
+	// node_modules/sugar-date/common/internal/callDateSet.js
 	var require_callDateSet = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var _utc = require__utc();
 		var callDateGet = require_callDateGet();
@@ -7857,8 +7774,7 @@
 		}
 		module.exports = callDateSet;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getLowerUnitIndex.js
+	// node_modules/sugar-date/date/internal/getLowerUnitIndex.js
 	var require_getLowerUnitIndex = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnitIndexes = require_DateUnitIndexes();
 		var HOURS_INDEX = DateUnitIndexes.HOURS_INDEX;
@@ -7872,8 +7788,7 @@
 		}
 		module.exports = getLowerUnitIndex;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/walkUnitDown.js
+	// node_modules/sugar-date/date/internal/walkUnitDown.js
 	var require_walkUnitDown = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnits = require_DateUnits();
 		var getLowerUnitIndex = require_getLowerUnitIndex();
@@ -7885,8 +7800,7 @@
 		}
 		module.exports = walkUnitDown;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/setUnitAndLowerToEdge.js
+	// node_modules/sugar-date/date/internal/setUnitAndLowerToEdge.js
 	var require_setUnitAndLowerToEdge = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isDefined = require_isDefined();
 		var classChecks = require_classChecks();
@@ -7904,8 +7818,7 @@
 		}
 		module.exports = setUnitAndLowerToEdge;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/resetTime.js
+	// node_modules/sugar-date/date/internal/resetTime.js
 	var require_resetTime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnitIndexes = require_DateUnitIndexes();
 		var setUnitAndLowerToEdge = require_setUnitAndLowerToEdge();
@@ -7915,21 +7828,18 @@
 		}
 		module.exports = resetTime;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/defaultNewDate.js
+	// node_modules/sugar-date/date/internal/defaultNewDate.js
 	var require_defaultNewDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function defaultNewDate() {
 			return /* @__PURE__ */ new Date();
 		}
 		module.exports = defaultNewDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/DATE_OPTIONS.js
+	// node_modules/sugar-date/date/var/DATE_OPTIONS.js
 	var require_DATE_OPTIONS = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = { "newDateInternal": require_defaultNewDate() };
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/namespaceAliases.js
+	// node_modules/sugar-date/common/var/namespaceAliases.js
 	var require_namespaceAliases = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		module.exports = {
@@ -7942,8 +7852,7 @@
 			sugarRegExp: Sugar.RegExp
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/defineAccessor.js
+	// node_modules/sugar-date/common/internal/defineAccessor.js
 	var require_defineAccessor = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var setProperty = require_coreUtilityAliases().setProperty;
 		function defineAccessor(namespace, name, fn) {
@@ -7951,8 +7860,7 @@
 		}
 		module.exports = defineAccessor;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/defineOptionsAccessor.js
+	// node_modules/sugar-date/common/internal/defineOptionsAccessor.js
 	var require_defineOptionsAccessor = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var simpleClone = require_simpleClone();
 		var defineAccessor = require_defineAccessor();
@@ -7980,17 +7888,13 @@
 		}
 		module.exports = defineOptionsAccessor;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/_dateOptions.js
+	// node_modules/sugar-date/date/var/_dateOptions.js
 	var require__dateOptions = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DATE_OPTIONS = require_DATE_OPTIONS();
 		var namespaceAliases = require_namespaceAliases();
-		var defineOptionsAccessor = require_defineOptionsAccessor();
-		var sugarDate = namespaceAliases.sugarDate;
-		module.exports = defineOptionsAccessor(sugarDate, DATE_OPTIONS);
+		module.exports = require_defineOptionsAccessor()(namespaceAliases.sugarDate, DATE_OPTIONS);
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getNewDate.js
+	// node_modules/sugar-date/date/internal/getNewDate.js
 	var require_getNewDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var _dateOptions = require__dateOptions();
 		function getNewDate() {
@@ -7998,8 +7902,7 @@
 		}
 		module.exports = getNewDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/setDate.js
+	// node_modules/sugar-date/date/internal/setDate.js
 	var require_setDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateSet = require_callDateSet();
 		function setDate(d, val) {
@@ -8007,8 +7910,7 @@
 		}
 		module.exports = setDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getDate.js
+	// node_modules/sugar-date/date/internal/getDate.js
 	var require_getDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateGet = require_callDateGet();
 		function getDate(d) {
@@ -8016,8 +7918,7 @@
 		}
 		module.exports = getDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getWeekday.js
+	// node_modules/sugar-date/date/internal/getWeekday.js
 	var require_getWeekday$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateGet = require_callDateGet();
 		function getWeekday(d) {
@@ -8025,8 +7926,7 @@
 		}
 		module.exports = getWeekday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/setWeekday.js
+	// node_modules/sugar-date/date/internal/setWeekday.js
 	var require_setWeekday$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var setDate = require_setDate();
 		var getDate = require_getDate();
@@ -8048,8 +7948,7 @@
 		}
 		module.exports = setWeekday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/resetLowerUnits.js
+	// node_modules/sugar-date/date/internal/resetLowerUnits.js
 	var require_resetLowerUnits = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getLowerUnitIndex = require_getLowerUnitIndex();
 		var setUnitAndLowerToEdge = require_setUnitAndLowerToEdge();
@@ -8058,8 +7957,7 @@
 		}
 		module.exports = resetLowerUnits;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getHigherUnitIndex.js
+	// node_modules/sugar-date/date/internal/getHigherUnitIndex.js
 	var require_getHigherUnitIndex = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnitIndexes = require_DateUnitIndexes();
 		var DAY_INDEX = DateUnitIndexes.DAY_INDEX;
@@ -8069,8 +7967,7 @@
 		}
 		module.exports = getHigherUnitIndex;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/setYear.js
+	// node_modules/sugar-date/date/internal/setYear.js
 	var require_setYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateSet = require_callDateSet();
 		function setYear(d, val) {
@@ -8078,8 +7975,7 @@
 		}
 		module.exports = setYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/setMonth.js
+	// node_modules/sugar-date/date/internal/setMonth.js
 	var require_setMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateSet = require_callDateSet();
 		function setMonth(d, val) {
@@ -8087,8 +7983,7 @@
 		}
 		module.exports = setMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/cloneDate.js
+	// node_modules/sugar-date/date/internal/cloneDate.js
 	var require_cloneDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var _utc = require__utc();
 		function cloneDate(d) {
@@ -8098,8 +7993,7 @@
 		}
 		module.exports = cloneDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/moveToBeginningOfWeek.js
+	// node_modules/sugar-date/date/internal/moveToBeginningOfWeek.js
 	var require_moveToBeginningOfWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var setWeekday = require_setWeekday$1();
 		var getWeekday = require_getWeekday$1();
@@ -8110,8 +8004,7 @@
 		}
 		module.exports = moveToBeginningOfWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/moveToFirstDayOfWeekYear.js
+	// node_modules/sugar-date/date/internal/moveToFirstDayOfWeekYear.js
 	var require_moveToFirstDayOfWeekYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnitIndexes = require_DateUnitIndexes();
 		var setDate = require_setDate();
@@ -8125,8 +8018,7 @@
 		}
 		module.exports = moveToFirstDayOfWeekYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/setISOWeekNumber.js
+	// node_modules/sugar-date/date/internal/setISOWeekNumber.js
 	var require_setISOWeekNumber = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var ISODefaults = require_ISODefaults();
 		var getDate = require_getDate();
@@ -8157,8 +8049,7 @@
 		}
 		module.exports = setISOWeekNumber;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/callDateSetWithWeek.js
+	// node_modules/sugar-date/date/internal/callDateSetWithWeek.js
 	var require_callDateSetWithWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateSet = require_callDateSet();
 		var setISOWeekNumber = require_setISOWeekNumber();
@@ -8168,8 +8059,7 @@
 		}
 		module.exports = callDateSetWithWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/getOwnKey.js
+	// node_modules/sugar-date/common/internal/getOwnKey.js
 	var require_getOwnKey = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var hasOwn = require_coreUtilityAliases().hasOwn;
 		function getOwnKey(obj, key) {
@@ -8177,8 +8067,7 @@
 		}
 		module.exports = getOwnKey;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getDateParamKey.js
+	// node_modules/sugar-date/date/internal/getDateParamKey.js
 	var require_getDateParamKey = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getOwnKey = require_getOwnKey();
 		function getDateParamKey(params, key) {
@@ -8186,8 +8075,7 @@
 		}
 		module.exports = getDateParamKey;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getDateParam.js
+	// node_modules/sugar-date/date/internal/getDateParam.js
 	var require_getDateParam = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getDateParamKey = require_getDateParamKey();
 		var getOwn = require_coreUtilityAliases().getOwn;
@@ -8196,8 +8084,7 @@
 		}
 		module.exports = getDateParam;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/iterateOverDateParams.js
+	// node_modules/sugar-date/date/internal/iterateOverDateParams.js
 	var require_iterateOverDateParams = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnitIndexes = require_DateUnitIndexes();
 		var isDefined = require_isDefined();
@@ -8217,8 +8104,7 @@
 		}
 		module.exports = iterateOverDateParams;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/updateDate.js
+	// node_modules/sugar-date/date/internal/updateDate.js
 	var require_updateDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnits = require_DateUnits();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -8316,8 +8202,7 @@
 		}
 		module.exports = updateDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/advanceDate.js
+	// node_modules/sugar-date/date/internal/advanceDate.js
 	var require_advanceDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var updateDate = require_updateDate();
 		function advanceDate(d, unit, num, reset) {
@@ -8327,16 +8212,14 @@
 		}
 		module.exports = advanceDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/dateIsValid.js
+	// node_modules/sugar-date/date/internal/dateIsValid.js
 	var require_dateIsValid = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function dateIsValid(d) {
 			return !isNaN(d.getTime());
 		}
 		module.exports = dateIsValid;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/moveToEndOfWeek.js
+	// node_modules/sugar-date/date/internal/moveToEndOfWeek.js
 	var require_moveToEndOfWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var setWeekday = require_setWeekday$1();
 		var getWeekday = require_getWeekday$1();
@@ -8348,8 +8231,7 @@
 		}
 		module.exports = moveToEndOfWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/moveToEndOfUnit.js
+	// node_modules/sugar-date/date/internal/moveToEndOfUnit.js
 	var require_moveToEndOfUnit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -8364,8 +8246,7 @@
 		}
 		module.exports = moveToEndOfUnit;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/deleteDateParam.js
+	// node_modules/sugar-date/date/internal/deleteDateParam.js
 	var require_deleteDateParam = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getDateParamKey = require_getDateParamKey();
 		function deleteDateParam(params, key) {
@@ -8373,8 +8254,7 @@
 		}
 		module.exports = deleteDateParam;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/moveToBeginningOfUnit.js
+	// node_modules/sugar-date/date/internal/moveToBeginningOfUnit.js
 	var require_moveToBeginningOfUnit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -8389,8 +8269,7 @@
 		}
 		module.exports = moveToBeginningOfUnit;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getYearFromAbbreviation.js
+	// node_modules/sugar-date/date/internal/getYearFromAbbreviation.js
 	var require_getYearFromAbbreviation = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getYear = require_getYear();
 		var abs = require_mathAliases().abs;
@@ -8405,8 +8284,7 @@
 		}
 		module.exports = getYearFromAbbreviation;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/iterateOverHigherDateParams.js
+	// node_modules/sugar-date/date/internal/iterateOverHigherDateParams.js
 	var require_iterateOverHigherDateParams = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnitIndexes = require_DateUnitIndexes();
 		var iterateOverDateParams = require_iterateOverDateParams();
@@ -8417,8 +8295,7 @@
 		}
 		module.exports = iterateOverHigherDateParams;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getExtendedDate.js
+	// node_modules/sugar-date/date/internal/getExtendedDate.js
 	var require_getExtendedDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var MINUTES = require_MINUTES();
 		var ABBREVIATED_YEAR_REG = require_ABBREVIATED_YEAR_REG();
@@ -8664,8 +8541,7 @@
 		}
 		module.exports = getExtendedDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/createDate.js
+	// node_modules/sugar-date/date/internal/createDate.js
 	var require_createDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getExtendedDate = require_getExtendedDate();
 		function createDate(d, options, forceClone) {
@@ -8673,8 +8549,7 @@
 		}
 		module.exports = createDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/setChainableConstructor.js
+	// node_modules/sugar-date/common/internal/setChainableConstructor.js
 	var require_setChainableConstructor = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function setChainableConstructor(sugarNamespace, createFn) {
 			sugarNamespace.prototype.constructor = function() {
@@ -8683,8 +8558,7 @@
 		}
 		module.exports = setChainableConstructor;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/setDateChainableConstructor.js
+	// node_modules/sugar-date/date/internal/setDateChainableConstructor.js
 	var require_setDateChainableConstructor = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var createDate = require_createDate();
 		var namespaceAliases = require_namespaceAliases();
@@ -8695,13 +8569,11 @@
 		}
 		module.exports = setDateChainableConstructor;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/build/setDateChainableConstructorCall.js
+	// node_modules/sugar-date/date/build/setDateChainableConstructorCall.js
 	var require_setDateChainableConstructorCall = /* @__PURE__ */ __commonJSMin((() => {
 		require_setDateChainableConstructor()();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/create.js
+	// node_modules/sugar-date/date/create.js
 	var require_create = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var createDate = require_createDate();
@@ -8711,16 +8583,14 @@
 		} });
 		module.exports = Sugar.Date.create;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/getKeys.js
+	// node_modules/sugar-date/common/internal/getKeys.js
 	var require_getKeys = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function getKeys(obj) {
 			return Object.keys(obj);
 		}
 		module.exports = getKeys;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getAllLocaleCodes.js
+	// node_modules/sugar-date/date/getAllLocaleCodes.js
 	var require_getAllLocaleCodes = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var LocaleHelpers = require_LocaleHelpers();
@@ -8731,8 +8601,7 @@
 		} });
 		module.exports = Sugar.Date.getAllLocaleCodes;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getAllLocales.js
+	// node_modules/sugar-date/date/getAllLocales.js
 	var require_getAllLocales = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var localeManager = require_LocaleHelpers().localeManager;
@@ -8741,8 +8610,7 @@
 		} });
 		module.exports = Sugar.Date.getAllLocales;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getLocale.js
+	// node_modules/sugar-date/date/getLocale.js
 	var require_getLocale = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var localeManager = require_LocaleHelpers().localeManager;
@@ -8751,8 +8619,7 @@
 		} });
 		module.exports = Sugar.Date.getLocale;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/removeLocale.js
+	// node_modules/sugar-date/date/removeLocale.js
 	var require_removeLocale = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var localeManager = require_LocaleHelpers().localeManager;
@@ -8761,8 +8628,7 @@
 		} });
 		module.exports = Sugar.Date.removeLocale;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/setLocale.js
+	// node_modules/sugar-date/date/setLocale.js
 	var require_setLocale = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var localeManager = require_LocaleHelpers().localeManager;
@@ -8771,8 +8637,7 @@
 		} });
 		module.exports = Sugar.Date.setLocale;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/wrapNamespace.js
+	// node_modules/sugar-date/common/internal/wrapNamespace.js
 	var require_wrapNamespace = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function wrapNamespace(method) {
 			return function(sugarNamespace, arg1, arg2) {
@@ -8781,8 +8646,7 @@
 		}
 		module.exports = wrapNamespace;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/methodDefineAliases.js
+	// node_modules/sugar-date/common/var/methodDefineAliases.js
 	var require_methodDefineAliases = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var wrapNamespace = require_wrapNamespace();
 		module.exports = {
@@ -8795,8 +8659,7 @@
 			defineInstanceWithArguments: wrapNamespace("defineInstanceWithArguments")
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/collectSimilarMethods.js
+	// node_modules/sugar-date/common/internal/collectSimilarMethods.js
 	var require_collectSimilarMethods = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var forEach = require_forEach();
 		var spaceSplit = require_spaceSplit();
@@ -8811,8 +8674,7 @@
 		}
 		module.exports = collectSimilarMethods;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/defineInstanceSimilar.js
+	// node_modules/sugar-date/common/internal/defineInstanceSimilar.js
 	var require_defineInstanceSimilar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var methodDefineAliases = require_methodDefineAliases();
 		var collectSimilarMethods = require_collectSimilarMethods();
@@ -8822,8 +8684,7 @@
 		}
 		module.exports = defineInstanceSimilar;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/buildNumberUnitMethods.js
+	// node_modules/sugar-date/date/internal/buildNumberUnitMethods.js
 	var require_buildNumberUnitMethods = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnits = require_DateUnits();
 		var createDate = require_createDate();
@@ -8856,83 +8717,71 @@
 		}
 		module.exports = buildNumberUnitMethods;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/build/buildNumberUnitMethodsCall.js
+	// node_modules/sugar-date/date/build/buildNumberUnitMethodsCall.js
 	var require_buildNumberUnitMethodsCall = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildNumberUnitMethods()();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/day.js
+	// node_modules/sugar-date/number/day.js
 	var require_day = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.day;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/dayAfter.js
+	// node_modules/sugar-date/number/dayAfter.js
 	var require_dayAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.dayAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/dayAgo.js
+	// node_modules/sugar-date/number/dayAgo.js
 	var require_dayAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.dayAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/dayBefore.js
+	// node_modules/sugar-date/number/dayBefore.js
 	var require_dayBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.dayBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/dayFromNow.js
+	// node_modules/sugar-date/number/dayFromNow.js
 	var require_dayFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.dayFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/days.js
+	// node_modules/sugar-date/number/days.js
 	var require_days$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.days;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/daysAfter.js
+	// node_modules/sugar-date/number/daysAfter.js
 	var require_daysAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.daysAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/daysAgo.js
+	// node_modules/sugar-date/number/daysAgo.js
 	var require_daysAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.daysAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/daysBefore.js
+	// node_modules/sugar-date/number/daysBefore.js
 	var require_daysBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.daysBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/daysFromNow.js
+	// node_modules/sugar-date/number/daysFromNow.js
 	var require_daysFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.daysFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/duration.js
+	// node_modules/sugar-date/number/duration.js
 	var require_duration = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var localeManager = require_LocaleHelpers().localeManager;
@@ -8941,498 +8790,427 @@
 		} });
 		module.exports = Sugar.Number.duration;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hour.js
+	// node_modules/sugar-date/number/hour.js
 	var require_hour = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hour;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hourAfter.js
+	// node_modules/sugar-date/number/hourAfter.js
 	var require_hourAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hourAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hourAgo.js
+	// node_modules/sugar-date/number/hourAgo.js
 	var require_hourAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hourAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hourBefore.js
+	// node_modules/sugar-date/number/hourBefore.js
 	var require_hourBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hourBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hourFromNow.js
+	// node_modules/sugar-date/number/hourFromNow.js
 	var require_hourFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hourFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hours.js
+	// node_modules/sugar-date/number/hours.js
 	var require_hours$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hours;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hoursAfter.js
+	// node_modules/sugar-date/number/hoursAfter.js
 	var require_hoursAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hoursAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hoursAgo.js
+	// node_modules/sugar-date/number/hoursAgo.js
 	var require_hoursAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hoursAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hoursBefore.js
+	// node_modules/sugar-date/number/hoursBefore.js
 	var require_hoursBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hoursBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/hoursFromNow.js
+	// node_modules/sugar-date/number/hoursFromNow.js
 	var require_hoursFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.hoursFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecond.js
+	// node_modules/sugar-date/number/millisecond.js
 	var require_millisecond = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecond;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondAfter.js
+	// node_modules/sugar-date/number/millisecondAfter.js
 	var require_millisecondAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondAgo.js
+	// node_modules/sugar-date/number/millisecondAgo.js
 	var require_millisecondAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondBefore.js
+	// node_modules/sugar-date/number/millisecondBefore.js
 	var require_millisecondBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondFromNow.js
+	// node_modules/sugar-date/number/millisecondFromNow.js
 	var require_millisecondFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/milliseconds.js
+	// node_modules/sugar-date/number/milliseconds.js
 	var require_milliseconds$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.milliseconds;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondsAfter.js
+	// node_modules/sugar-date/number/millisecondsAfter.js
 	var require_millisecondsAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondsAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondsAgo.js
+	// node_modules/sugar-date/number/millisecondsAgo.js
 	var require_millisecondsAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondsBefore.js
+	// node_modules/sugar-date/number/millisecondsBefore.js
 	var require_millisecondsBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondsBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/millisecondsFromNow.js
+	// node_modules/sugar-date/number/millisecondsFromNow.js
 	var require_millisecondsFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.millisecondsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minute.js
+	// node_modules/sugar-date/number/minute.js
 	var require_minute = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minute;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minuteAfter.js
+	// node_modules/sugar-date/number/minuteAfter.js
 	var require_minuteAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minuteAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minuteAgo.js
+	// node_modules/sugar-date/number/minuteAgo.js
 	var require_minuteAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minuteAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minuteBefore.js
+	// node_modules/sugar-date/number/minuteBefore.js
 	var require_minuteBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minuteBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minuteFromNow.js
+	// node_modules/sugar-date/number/minuteFromNow.js
 	var require_minuteFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minuteFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minutes.js
+	// node_modules/sugar-date/number/minutes.js
 	var require_minutes$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minutes;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minutesAfter.js
+	// node_modules/sugar-date/number/minutesAfter.js
 	var require_minutesAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minutesAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minutesAgo.js
+	// node_modules/sugar-date/number/minutesAgo.js
 	var require_minutesAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minutesAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minutesBefore.js
+	// node_modules/sugar-date/number/minutesBefore.js
 	var require_minutesBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minutesBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/minutesFromNow.js
+	// node_modules/sugar-date/number/minutesFromNow.js
 	var require_minutesFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.minutesFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/month.js
+	// node_modules/sugar-date/number/month.js
 	var require_month = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.month;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthAfter.js
+	// node_modules/sugar-date/number/monthAfter.js
 	var require_monthAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthAgo.js
+	// node_modules/sugar-date/number/monthAgo.js
 	var require_monthAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthBefore.js
+	// node_modules/sugar-date/number/monthBefore.js
 	var require_monthBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthFromNow.js
+	// node_modules/sugar-date/number/monthFromNow.js
 	var require_monthFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/months.js
+	// node_modules/sugar-date/number/months.js
 	var require_months$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.months;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthsAfter.js
+	// node_modules/sugar-date/number/monthsAfter.js
 	var require_monthsAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthsAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthsAgo.js
+	// node_modules/sugar-date/number/monthsAgo.js
 	var require_monthsAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthsBefore.js
+	// node_modules/sugar-date/number/monthsBefore.js
 	var require_monthsBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthsBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/monthsFromNow.js
+	// node_modules/sugar-date/number/monthsFromNow.js
 	var require_monthsFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.monthsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/second.js
+	// node_modules/sugar-date/number/second.js
 	var require_second = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.second;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondAfter.js
+	// node_modules/sugar-date/number/secondAfter.js
 	var require_secondAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondAgo.js
+	// node_modules/sugar-date/number/secondAgo.js
 	var require_secondAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondBefore.js
+	// node_modules/sugar-date/number/secondBefore.js
 	var require_secondBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondFromNow.js
+	// node_modules/sugar-date/number/secondFromNow.js
 	var require_secondFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/seconds.js
+	// node_modules/sugar-date/number/seconds.js
 	var require_seconds$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.seconds;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondsAfter.js
+	// node_modules/sugar-date/number/secondsAfter.js
 	var require_secondsAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondsAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondsAgo.js
+	// node_modules/sugar-date/number/secondsAgo.js
 	var require_secondsAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondsBefore.js
+	// node_modules/sugar-date/number/secondsBefore.js
 	var require_secondsBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondsBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/secondsFromNow.js
+	// node_modules/sugar-date/number/secondsFromNow.js
 	var require_secondsFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.secondsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/week.js
+	// node_modules/sugar-date/number/week.js
 	var require_week = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.week;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weekAfter.js
+	// node_modules/sugar-date/number/weekAfter.js
 	var require_weekAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weekAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weekAgo.js
+	// node_modules/sugar-date/number/weekAgo.js
 	var require_weekAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weekAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weekBefore.js
+	// node_modules/sugar-date/number/weekBefore.js
 	var require_weekBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weekBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weekFromNow.js
+	// node_modules/sugar-date/number/weekFromNow.js
 	var require_weekFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weekFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weeks.js
+	// node_modules/sugar-date/number/weeks.js
 	var require_weeks$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weeks;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weeksAfter.js
+	// node_modules/sugar-date/number/weeksAfter.js
 	var require_weeksAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weeksAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weeksAgo.js
+	// node_modules/sugar-date/number/weeksAgo.js
 	var require_weeksAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weeksAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weeksBefore.js
+	// node_modules/sugar-date/number/weeksBefore.js
 	var require_weeksBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weeksBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/weeksFromNow.js
+	// node_modules/sugar-date/number/weeksFromNow.js
 	var require_weeksFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.weeksFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/year.js
+	// node_modules/sugar-date/number/year.js
 	var require_year = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.year;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearAfter.js
+	// node_modules/sugar-date/number/yearAfter.js
 	var require_yearAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearAgo.js
+	// node_modules/sugar-date/number/yearAgo.js
 	var require_yearAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearBefore.js
+	// node_modules/sugar-date/number/yearBefore.js
 	var require_yearBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearFromNow.js
+	// node_modules/sugar-date/number/yearFromNow.js
 	var require_yearFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/years.js
+	// node_modules/sugar-date/number/years.js
 	var require_years$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.years;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearsAfter.js
+	// node_modules/sugar-date/number/yearsAfter.js
 	var require_yearsAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearsAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearsAgo.js
+	// node_modules/sugar-date/number/yearsAgo.js
 	var require_yearsAgo$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearsBefore.js
+	// node_modules/sugar-date/number/yearsBefore.js
 	var require_yearsBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearsBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/number/yearsFromNow.js
+	// node_modules/sugar-date/number/yearsFromNow.js
 	var require_yearsFromNow$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildNumberUnitMethodsCall();
 		module.exports = Sugar.Number.yearsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/compareDate.js
+	// node_modules/sugar-date/date/internal/compareDate.js
 	var require_compareDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var MINUTES = require_MINUTES();
 		var DateUnits = require_DateUnits();
@@ -9493,16 +9271,14 @@
 		}
 		module.exports = compareDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/simpleCapitalize.js
+	// node_modules/sugar-date/common/internal/simpleCapitalize.js
 	var require_simpleCapitalize = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function simpleCapitalize(str) {
 			return str.charAt(0).toUpperCase() + str.slice(1);
 		}
 		module.exports = simpleCapitalize;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getTimeDistanceForUnit.js
+	// node_modules/sugar-date/date/internal/getTimeDistanceForUnit.js
 	var require_getTimeDistanceForUnit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var trunc = require_trunc();
 		var cloneDate = require_cloneDate();
@@ -9532,8 +9308,7 @@
 		}
 		module.exports = getTimeDistanceForUnit;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/buildDateUnitMethods.js
+	// node_modules/sugar-date/date/internal/buildDateUnitMethods.js
 	var require_buildDateUnitMethods = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnits = require_DateUnits();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -9585,69 +9360,59 @@
 		}
 		module.exports = buildDateUnitMethods;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/build/buildDateUnitMethodsCall.js
+	// node_modules/sugar-date/date/build/buildDateUnitMethodsCall.js
 	var require_buildDateUnitMethodsCall = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateUnitMethods()();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addDays.js
+	// node_modules/sugar-date/date/addDays.js
 	var require_addDays = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addDays;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addHours.js
+	// node_modules/sugar-date/date/addHours.js
 	var require_addHours = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addHours;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addMilliseconds.js
+	// node_modules/sugar-date/date/addMilliseconds.js
 	var require_addMilliseconds = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addMilliseconds;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addMinutes.js
+	// node_modules/sugar-date/date/addMinutes.js
 	var require_addMinutes = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addMinutes;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addMonths.js
+	// node_modules/sugar-date/date/addMonths.js
 	var require_addMonths = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addMonths;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addSeconds.js
+	// node_modules/sugar-date/date/addSeconds.js
 	var require_addSeconds = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addSeconds;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addWeeks.js
+	// node_modules/sugar-date/date/addWeeks.js
 	var require_addWeeks = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addWeeks;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/addYears.js
+	// node_modules/sugar-date/date/addYears.js
 	var require_addYears = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.addYears;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getDateParamsFromString.js
+	// node_modules/sugar-date/date/internal/getDateParamsFromString.js
 	var require_getDateParamsFromString = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isUndefined = require_isUndefined();
 		function getDateParamsFromString(str) {
@@ -9661,8 +9426,7 @@
 		}
 		module.exports = getDateParamsFromString;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/collectDateParamsFromArguments.js
+	// node_modules/sugar-date/date/internal/collectDateParamsFromArguments.js
 	var require_collectDateParamsFromArguments = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnitIndexes = require_DateUnitIndexes();
 		var isDefined = require_isDefined();
@@ -9678,8 +9442,7 @@
 		}
 		module.exports = collectDateParamsFromArguments;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/collectUpdateDateArguments.js
+	// node_modules/sugar-date/date/internal/collectUpdateDateArguments.js
 	var require_collectUpdateDateArguments = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var classChecks = require_classChecks();
 		var simpleClone = require_simpleClone();
@@ -9702,8 +9465,7 @@
 		}
 		module.exports = collectUpdateDateArguments;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/advanceDateWithArgs.js
+	// node_modules/sugar-date/date/internal/advanceDateWithArgs.js
 	var require_advanceDateWithArgs = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var updateDate = require_updateDate();
 		var collectUpdateDateArguments = require_collectUpdateDateArguments();
@@ -9713,8 +9475,7 @@
 		}
 		module.exports = advanceDateWithArgs;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/advance.js
+	// node_modules/sugar-date/date/advance.js
 	var require_advance = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var advanceDateWithArgs = require_advanceDateWithArgs();
@@ -9723,15 +9484,13 @@
 		} });
 		module.exports = Sugar.Date.advance;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/beginningOfDay.js
+	// node_modules/sugar-date/date/beginningOfDay.js
 	var require_beginningOfDay = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.beginningOfDay;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/beginningOfISOWeek.js
+	// node_modules/sugar-date/date/beginningOfISOWeek.js
 	var require_beginningOfISOWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var resetTime = require_resetTime();
@@ -9746,29 +9505,25 @@
 		} });
 		module.exports = Sugar.Date.beginningOfISOWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/beginningOfMonth.js
+	// node_modules/sugar-date/date/beginningOfMonth.js
 	var require_beginningOfMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.beginningOfMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/beginningOfWeek.js
+	// node_modules/sugar-date/date/beginningOfWeek.js
 	var require_beginningOfWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.beginningOfWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/beginningOfYear.js
+	// node_modules/sugar-date/date/beginningOfYear.js
 	var require_beginningOfYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.beginningOfYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/clone.js
+	// node_modules/sugar-date/date/clone.js
 	var require_clone$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var cloneDate = require_cloneDate();
@@ -9777,22 +9532,19 @@
 		} });
 		module.exports = Sugar.Date.clone;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/daysAgo.js
+	// node_modules/sugar-date/date/daysAgo.js
 	var require_daysAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.daysAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/daysFromNow.js
+	// node_modules/sugar-date/date/daysFromNow.js
 	var require_daysFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.daysFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/daysInMonth.js
+	// node_modules/sugar-date/date/daysInMonth.js
 	var require_daysInMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var getDaysInMonth = require_getDaysInMonth();
@@ -9801,29 +9553,25 @@
 		} });
 		module.exports = Sugar.Date.daysInMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/daysSince.js
+	// node_modules/sugar-date/date/daysSince.js
 	var require_daysSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.daysSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/daysUntil.js
+	// node_modules/sugar-date/date/daysUntil.js
 	var require_daysUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.daysUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/endOfDay.js
+	// node_modules/sugar-date/date/endOfDay.js
 	var require_endOfDay = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.endOfDay;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/endOfISOWeek.js
+	// node_modules/sugar-date/date/endOfISOWeek.js
 	var require_endOfISOWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -9837,29 +9585,25 @@
 		} });
 		module.exports = Sugar.Date.endOfISOWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/endOfMonth.js
+	// node_modules/sugar-date/date/endOfMonth.js
 	var require_endOfMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.endOfMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/endOfWeek.js
+	// node_modules/sugar-date/date/endOfWeek.js
 	var require_endOfWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.endOfWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/endOfYear.js
+	// node_modules/sugar-date/date/endOfYear.js
 	var require_endOfYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.endOfYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/CoreOutputFormats.js
+	// node_modules/sugar-date/date/var/CoreOutputFormats.js
 	var require_CoreOutputFormats = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			"ISO8601": "{yyyy}-{MM}-{dd}T{HH}:{mm}:{ss}.{SSS}{Z}",
@@ -9867,13 +9611,11 @@
 			"RFC1036": "{Weekday}, {dd}-{Mon}-{yy} {HH}:{mm}:{ss} {ZZ}"
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/TIMEZONE_ABBREVIATION_REG.js
+	// node_modules/sugar-date/date/var/TIMEZONE_ABBREVIATION_REG.js
 	var require_TIMEZONE_ABBREVIATION_REG = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = /\(([-+]\d{2,4}|\w{3,5})\)$/;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getHours.js
+	// node_modules/sugar-date/date/internal/getHours.js
 	var require_getHours = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var callDateGet = require_callDateGet();
 		function getHours(d) {
@@ -9881,8 +9623,7 @@
 		}
 		module.exports = getHours;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/repeatString.js
+	// node_modules/sugar-date/common/internal/repeatString.js
 	var require_repeatString = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function repeatString(str, num) {
 			var result = "";
@@ -9895,8 +9636,7 @@
 		}
 		module.exports = repeatString;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/padNumber.js
+	// node_modules/sugar-date/common/internal/padNumber.js
 	var require_padNumber = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var mathAliases = require_mathAliases();
 		var repeatString = require_repeatString();
@@ -9909,8 +9649,7 @@
 		}
 		module.exports = padNumber;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getWeekNumber.js
+	// node_modules/sugar-date/date/internal/getWeekNumber.js
 	var require_getWeekNumber = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var ISODefaults = require_ISODefaults();
 		var setDate = require_setDate();
@@ -9940,8 +9679,7 @@
 		}
 		module.exports = getWeekNumber;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getWeekYear.js
+	// node_modules/sugar-date/date/internal/getWeekYear.js
 	var require_getWeekYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var getYear = require_getYear();
@@ -9964,8 +9702,7 @@
 		}
 		module.exports = getWeekYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getUTCOffset.js
+	// node_modules/sugar-date/date/internal/getUTCOffset.js
 	var require_getUTCOffset$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var _utc = require__utc();
 		var trunc = require_trunc();
@@ -9981,8 +9718,7 @@
 		}
 		module.exports = getUTCOffset;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getDaysSince.js
+	// node_modules/sugar-date/date/internal/getDaysSince.js
 	var require_getDaysSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DateUnits = require_DateUnits();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -9993,8 +9729,7 @@
 		}
 		module.exports = getDaysSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getMeridiemToken.js
+	// node_modules/sugar-date/date/internal/getMeridiemToken.js
 	var require_getMeridiemToken = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var trunc = require_trunc();
@@ -10006,8 +9741,7 @@
 		}
 		module.exports = getMeridiemToken;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/FormatTokensBase.js
+	// node_modules/sugar-date/date/var/FormatTokensBase.js
 	var require_FormatTokensBase = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var TIMEZONE_ABBREVIATION_REG = require_TIMEZONE_ABBREVIATION_REG();
 		var LocaleHelpers = require_LocaleHelpers();
@@ -10321,18 +10055,15 @@
 			}
 		];
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/STRING_FORMAT_REG.js
+	// node_modules/sugar-date/common/var/STRING_FORMAT_REG.js
 	var require_STRING_FORMAT_REG = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = /([{}])\1|{([^}]*)}|(%)%|(%(\w*))/g;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/var/INTERNAL_MEMOIZE_LIMIT.js
+	// node_modules/sugar-date/common/var/INTERNAL_MEMOIZE_LIMIT.js
 	var require_INTERNAL_MEMOIZE_LIMIT = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = 1e3;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/memoizeFunction.js
+	// node_modules/sugar-date/common/internal/memoizeFunction.js
 	var require_memoizeFunction = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var INTERNAL_MEMOIZE_LIMIT = require_INTERNAL_MEMOIZE_LIMIT();
 		var hasOwn = require_coreUtilityAliases().hasOwn;
@@ -10351,8 +10082,7 @@
 		}
 		module.exports = memoizeFunction;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/createFormatMatcher.js
+	// node_modules/sugar-date/common/internal/createFormatMatcher.js
 	var require_createFormatMatcher = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var STRING_FORMAT_REG = require_STRING_FORMAT_REG();
 		var CommonChars = require_CommonChars();
@@ -10423,8 +10153,7 @@
 		}
 		module.exports = createFormatMatcher;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/var/formattingTokens.js
+	// node_modules/sugar-date/date/var/formattingTokens.js
 	var require_formattingTokens = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var FormatTokensBase = require_FormatTokensBase();
@@ -10538,8 +10267,7 @@
 			dateFormatMatcher
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/assertDateIsValid.js
+	// node_modules/sugar-date/date/internal/assertDateIsValid.js
 	var require_assertDateIsValid = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var dateIsValid = require_dateIsValid();
 		function assertDateIsValid(d) {
@@ -10547,8 +10275,7 @@
 		}
 		module.exports = assertDateIsValid;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/dateFormat.js
+	// node_modules/sugar-date/date/internal/dateFormat.js
 	var require_dateFormat = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var CoreOutputFormats = require_CoreOutputFormats();
 		var formattingTokens = require_formattingTokens();
@@ -10561,8 +10288,7 @@
 		}
 		module.exports = dateFormat;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/format.js
+	// node_modules/sugar-date/date/format.js
 	var require_format = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var dateFormat = require_dateFormat();
@@ -10571,8 +10297,7 @@
 		} });
 		module.exports = Sugar.Date.format;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/createDateWithContext.js
+	// node_modules/sugar-date/date/internal/createDateWithContext.js
 	var require_createDateWithContext = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getExtendedDate = require_getExtendedDate();
 		function createDateWithContext(contextDate, d, options, forceClone) {
@@ -10580,8 +10305,7 @@
 		}
 		module.exports = createDateWithContext;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/get.js
+	// node_modules/sugar-date/date/get.js
 	var require_get = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var createDateWithContext = require_createDateWithContext();
@@ -10590,8 +10314,7 @@
 		} });
 		module.exports = Sugar.Date.get;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getISOWeek.js
+	// node_modules/sugar-date/date/getISOWeek.js
 	var require_getISOWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var getWeekNumber = require_getWeekNumber();
@@ -10600,8 +10323,7 @@
 		} });
 		module.exports = Sugar.Date.getISOWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getUTCOffset.js
+	// node_modules/sugar-date/date/getUTCOffset.js
 	var require_getUTCOffset = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var getUTCOffset = require_getUTCOffset$1();
@@ -10610,8 +10332,7 @@
 		} });
 		module.exports = Sugar.Date.getUTCOffset;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getUTCWeekday.js
+	// node_modules/sugar-date/date/getUTCWeekday.js
 	var require_getUTCWeekday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		Sugar.Date.defineInstance({ "getUTCWeekday": function(date) {
@@ -10619,8 +10340,7 @@
 		} });
 		module.exports = Sugar.Date.getUTCWeekday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getWeekday.js
+	// node_modules/sugar-date/date/getWeekday.js
 	var require_getWeekday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var getWeekday = require_getWeekday$1();
@@ -10629,44 +10349,38 @@
 		} });
 		module.exports = Sugar.Date.getWeekday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/hoursAgo.js
+	// node_modules/sugar-date/date/hoursAgo.js
 	var require_hoursAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.hoursAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/hoursFromNow.js
+	// node_modules/sugar-date/date/hoursFromNow.js
 	var require_hoursFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.hoursFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/hoursSince.js
+	// node_modules/sugar-date/date/hoursSince.js
 	var require_hoursSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.hoursSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/hoursUntil.js
+	// node_modules/sugar-date/date/hoursUntil.js
 	var require_hoursUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.hoursUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/trim.js
+	// node_modules/sugar-date/common/internal/trim.js
 	var require_trim = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function trim(str) {
 			return str.trim();
 		}
 		module.exports = trim;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/compareDay.js
+	// node_modules/sugar-date/date/internal/compareDay.js
 	var require_compareDay = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var setDate = require_setDate();
 		var getDate = require_getDate();
@@ -10680,8 +10394,7 @@
 		}
 		module.exports = compareDay;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/fullCompareDate.js
+	// node_modules/sugar-date/date/internal/fullCompareDate.js
 	var require_fullCompareDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var trim = require_trim();
@@ -10716,8 +10429,7 @@
 		}
 		module.exports = fullCompareDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/is.js
+	// node_modules/sugar-date/date/is.js
 	var require_is = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var fullCompareDate = require_fullCompareDate();
@@ -10726,8 +10438,7 @@
 		} });
 		module.exports = Sugar.Date.is;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isAfter.js
+	// node_modules/sugar-date/date/isAfter.js
 	var require_isAfter = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var createDate = require_createDate();
@@ -10736,8 +10447,7 @@
 		} });
 		module.exports = Sugar.Date.isAfter;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isBefore.js
+	// node_modules/sugar-date/date/isBefore.js
 	var require_isBefore = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var createDate = require_createDate();
@@ -10746,8 +10456,7 @@
 		} });
 		module.exports = Sugar.Date.isBefore;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isBetween.js
+	// node_modules/sugar-date/date/isBetween.js
 	var require_isBetween = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var createDate = require_createDate();
@@ -10765,8 +10474,7 @@
 		} });
 		module.exports = Sugar.Date.isBetween;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/buildRelativeAliases.js
+	// node_modules/sugar-date/date/internal/buildRelativeAliases.js
 	var require_buildRelativeAliases = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var spaceSplit = require_spaceSplit();
@@ -10787,48 +10495,41 @@
 		}
 		module.exports = buildRelativeAliases;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/build/buildRelativeAliasesCall.js
+	// node_modules/sugar-date/date/build/buildRelativeAliasesCall.js
 	var require_buildRelativeAliasesCall = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildRelativeAliases()();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isFriday.js
+	// node_modules/sugar-date/date/isFriday.js
 	var require_isFriday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isFriday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isFuture.js
+	// node_modules/sugar-date/date/isFuture.js
 	var require_isFuture = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isFuture;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isLastMonth.js
+	// node_modules/sugar-date/date/isLastMonth.js
 	var require_isLastMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isLastMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isLastWeek.js
+	// node_modules/sugar-date/date/isLastWeek.js
 	var require_isLastWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isLastWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isLastYear.js
+	// node_modules/sugar-date/date/isLastYear.js
 	var require_isLastYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isLastYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isLeapYear.js
+	// node_modules/sugar-date/date/isLeapYear.js
 	var require_isLeapYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var getYear = require_getYear();
@@ -10838,106 +10539,91 @@
 		} });
 		module.exports = Sugar.Date.isLeapYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isMonday.js
+	// node_modules/sugar-date/date/isMonday.js
 	var require_isMonday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isMonday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isNextMonth.js
+	// node_modules/sugar-date/date/isNextMonth.js
 	var require_isNextMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isNextMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isNextWeek.js
+	// node_modules/sugar-date/date/isNextWeek.js
 	var require_isNextWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isNextWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isNextYear.js
+	// node_modules/sugar-date/date/isNextYear.js
 	var require_isNextYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isNextYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isPast.js
+	// node_modules/sugar-date/date/isPast.js
 	var require_isPast = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isPast;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isSaturday.js
+	// node_modules/sugar-date/date/isSaturday.js
 	var require_isSaturday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isSaturday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isSunday.js
+	// node_modules/sugar-date/date/isSunday.js
 	var require_isSunday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isSunday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isThisMonth.js
+	// node_modules/sugar-date/date/isThisMonth.js
 	var require_isThisMonth = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isThisMonth;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isThisWeek.js
+	// node_modules/sugar-date/date/isThisWeek.js
 	var require_isThisWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isThisWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isThisYear.js
+	// node_modules/sugar-date/date/isThisYear.js
 	var require_isThisYear = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.isThisYear;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isThursday.js
+	// node_modules/sugar-date/date/isThursday.js
 	var require_isThursday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isThursday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isToday.js
+	// node_modules/sugar-date/date/isToday.js
 	var require_isToday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isToday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isTomorrow.js
+	// node_modules/sugar-date/date/isTomorrow.js
 	var require_isTomorrow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isTomorrow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isTuesday.js
+	// node_modules/sugar-date/date/isTuesday.js
 	var require_isTuesday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isTuesday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/isUTC.js
+	// node_modules/sugar-date/date/internal/isUTC.js
 	var require_isUTC$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var _utc = require__utc();
 		var tzOffset = require_tzOffset();
@@ -10946,8 +10632,7 @@
 		}
 		module.exports = isUTC;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isUTC.js
+	// node_modules/sugar-date/date/isUTC.js
 	var require_isUTC = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var isUTC = require_isUTC$1();
@@ -10956,8 +10641,7 @@
 		} });
 		module.exports = Sugar.Date.isUTC;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isValid.js
+	// node_modules/sugar-date/date/isValid.js
 	var require_isValid$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var dateIsValid = require_dateIsValid();
@@ -10966,36 +10650,31 @@
 		} });
 		module.exports = Sugar.Date.isValid;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isWednesday.js
+	// node_modules/sugar-date/date/isWednesday.js
 	var require_isWednesday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isWednesday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isWeekday.js
+	// node_modules/sugar-date/date/isWeekday.js
 	var require_isWeekday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isWeekday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isWeekend.js
+	// node_modules/sugar-date/date/isWeekend.js
 	var require_isWeekend = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isWeekend;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/isYesterday.js
+	// node_modules/sugar-date/date/isYesterday.js
 	var require_isYesterday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildRelativeAliasesCall();
 		module.exports = Sugar.Date.isYesterday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/iso.js
+	// node_modules/sugar-date/date/iso.js
 	var require_iso = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		Sugar.Date.defineInstance({ "iso": function(date) {
@@ -11003,92 +10682,79 @@
 		} });
 		module.exports = Sugar.Date.iso;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/millisecondsAgo.js
+	// node_modules/sugar-date/date/millisecondsAgo.js
 	var require_millisecondsAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.millisecondsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/millisecondsFromNow.js
+	// node_modules/sugar-date/date/millisecondsFromNow.js
 	var require_millisecondsFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.millisecondsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/millisecondsSince.js
+	// node_modules/sugar-date/date/millisecondsSince.js
 	var require_millisecondsSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.millisecondsSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/millisecondsUntil.js
+	// node_modules/sugar-date/date/millisecondsUntil.js
 	var require_millisecondsUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.millisecondsUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/minutesAgo.js
+	// node_modules/sugar-date/date/minutesAgo.js
 	var require_minutesAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.minutesAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/minutesFromNow.js
+	// node_modules/sugar-date/date/minutesFromNow.js
 	var require_minutesFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.minutesFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/minutesSince.js
+	// node_modules/sugar-date/date/minutesSince.js
 	var require_minutesSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.minutesSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/minutesUntil.js
+	// node_modules/sugar-date/date/minutesUntil.js
 	var require_minutesUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.minutesUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/monthsAgo.js
+	// node_modules/sugar-date/date/monthsAgo.js
 	var require_monthsAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.monthsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/monthsFromNow.js
+	// node_modules/sugar-date/date/monthsFromNow.js
 	var require_monthsFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.monthsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/monthsSince.js
+	// node_modules/sugar-date/date/monthsSince.js
 	var require_monthsSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.monthsSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/monthsUntil.js
+	// node_modules/sugar-date/date/monthsUntil.js
 	var require_monthsUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.monthsUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getAdjustedUnitForDate.js
+	// node_modules/sugar-date/date/internal/getAdjustedUnitForDate.js
 	var require_getAdjustedUnitForDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var getNewDate = require_getNewDate();
 		var mathAliases = require_mathAliases();
@@ -11108,8 +10774,7 @@
 		}
 		module.exports = getAdjustedUnitForDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/dateRelative.js
+	// node_modules/sugar-date/date/internal/dateRelative.js
 	var require_dateRelative = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var LocaleHelpers = require_LocaleHelpers();
 		var dateFormat = require_dateFormat();
@@ -11142,8 +10807,7 @@
 		}
 		module.exports = dateRelative;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/relative.js
+	// node_modules/sugar-date/date/relative.js
 	var require_relative = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var dateRelative = require_dateRelative();
@@ -11152,8 +10816,7 @@
 		} });
 		module.exports = Sugar.Date.relative;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/relativeTo.js
+	// node_modules/sugar-date/date/relativeTo.js
 	var require_relativeTo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var createDate = require_createDate();
@@ -11163,8 +10826,7 @@
 		} });
 		module.exports = Sugar.Date.relativeTo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/internal/getUnitIndexForParamName.js
+	// node_modules/sugar-date/date/internal/getUnitIndexForParamName.js
 	var require_getUnitIndexForParamName = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var iterateOverDateParams = require_iterateOverDateParams();
 		function getUnitIndexForParamName(name) {
@@ -11178,8 +10840,7 @@
 		}
 		module.exports = getUnitIndexForParamName;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/reset.js
+	// node_modules/sugar-date/date/reset.js
 	var require_reset = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var DateUnitIndexes = require_DateUnitIndexes();
@@ -11192,8 +10853,7 @@
 		} });
 		module.exports = Sugar.Date.reset;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/rewind.js
+	// node_modules/sugar-date/date/rewind.js
 	var require_rewind = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var advanceDateWithArgs = require_advanceDateWithArgs();
@@ -11202,36 +10862,31 @@
 		} });
 		module.exports = Sugar.Date.rewind;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/secondsAgo.js
+	// node_modules/sugar-date/date/secondsAgo.js
 	var require_secondsAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.secondsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/secondsFromNow.js
+	// node_modules/sugar-date/date/secondsFromNow.js
 	var require_secondsFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.secondsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/secondsSince.js
+	// node_modules/sugar-date/date/secondsSince.js
 	var require_secondsSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.secondsSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/secondsUntil.js
+	// node_modules/sugar-date/date/secondsUntil.js
 	var require_secondsUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.secondsUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/set.js
+	// node_modules/sugar-date/date/set.js
 	var require_set = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var updateDate = require_updateDate();
@@ -11242,8 +10897,7 @@
 		} });
 		module.exports = Sugar.Date.set;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/setISOWeek.js
+	// node_modules/sugar-date/date/setISOWeek.js
 	var require_setISOWeek = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var setISOWeekNumber = require_setISOWeekNumber();
@@ -11252,8 +10906,7 @@
 		} });
 		module.exports = Sugar.Date.setISOWeek;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/setUTC.js
+	// node_modules/sugar-date/date/setUTC.js
 	var require_setUTC = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var _utc = require__utc();
@@ -11262,8 +10915,7 @@
 		} });
 		module.exports = Sugar.Date.setUTC;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/setWeekday.js
+	// node_modules/sugar-date/date/setWeekday.js
 	var require_setWeekday = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var setWeekday = require_setWeekday$1();
@@ -11272,78 +10924,67 @@
 		} });
 		module.exports = Sugar.Date.setWeekday;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/weeksAgo.js
+	// node_modules/sugar-date/date/weeksAgo.js
 	var require_weeksAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.weeksAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/weeksFromNow.js
+	// node_modules/sugar-date/date/weeksFromNow.js
 	var require_weeksFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.weeksFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/weeksSince.js
+	// node_modules/sugar-date/date/weeksSince.js
 	var require_weeksSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.weeksSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/weeksUntil.js
+	// node_modules/sugar-date/date/weeksUntil.js
 	var require_weeksUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.weeksUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/yearsAgo.js
+	// node_modules/sugar-date/date/yearsAgo.js
 	var require_yearsAgo = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.yearsAgo;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/yearsFromNow.js
+	// node_modules/sugar-date/date/yearsFromNow.js
 	var require_yearsFromNow = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.yearsFromNow;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/yearsSince.js
+	// node_modules/sugar-date/date/yearsSince.js
 	var require_yearsSince = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.yearsSince;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/yearsUntil.js
+	// node_modules/sugar-date/date/yearsUntil.js
 	var require_yearsUntil = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require_buildDateUnitMethodsCall();
 		module.exports = Sugar.Date.yearsUntil;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/getOption.js
+	// node_modules/sugar-date/date/getOption.js
 	var require_getOption = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require__dateOptions();
 		module.exports = Sugar.Date.getOption;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/setOption.js
+	// node_modules/sugar-date/date/setOption.js
 	var require_setOption = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		require__dateOptions();
 		module.exports = Sugar.Date.setOption;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/index.js
+	// node_modules/sugar-date/date/index.js
 	var require_date = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		require_addLocale();
 		require_create();
@@ -11535,8 +11176,7 @@
 		require_setOption();
 		module.exports = require_sugar_core();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/getRangeMemberPrimitiveValue.js
+	// node_modules/sugar-date/range/internal/getRangeMemberPrimitiveValue.js
 	var require_getRangeMemberPrimitiveValue = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isDate = require_classChecks().isDate;
 		function getRangeMemberPrimitiveValue(m) {
@@ -11545,8 +11185,7 @@
 		}
 		module.exports = getRangeMemberPrimitiveValue;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/cloneRangeMember.js
+	// node_modules/sugar-date/range/internal/cloneRangeMember.js
 	var require_cloneRangeMember = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var classChecks = require_classChecks();
 		var getRangeMemberPrimitiveValue = require_getRangeMemberPrimitiveValue();
@@ -11557,8 +11196,7 @@
 		}
 		module.exports = cloneRangeMember;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/Range.js
+	// node_modules/sugar-date/range/internal/Range.js
 	var require_Range = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var cloneRangeMember = require_cloneRangeMember();
 		function Range(start, end) {
@@ -11567,8 +11205,7 @@
 		}
 		module.exports = Range;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/getDateForRange.js
+	// node_modules/sugar-date/range/internal/getDateForRange.js
 	var require_getDateForRange = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var classChecks = require_classChecks();
 		var namespaceAliases = require_namespaceAliases();
@@ -11582,18 +11219,15 @@
 		}
 		module.exports = getDateForRange;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/var/DURATION_UNITS.js
+	// node_modules/sugar-date/range/var/DURATION_UNITS.js
 	var require_DURATION_UNITS = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = "year|month|week|day|hour|minute|second|millisecond";
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/var/FULL_CAPTURED_DURATION.js
+	// node_modules/sugar-date/range/var/FULL_CAPTURED_DURATION.js
 	var require_FULL_CAPTURED_DURATION = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = "((?:\\d+)?\\s*(?:" + require_DURATION_UNITS() + "))s?";
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/var/DurationTextFormats.js
+	// node_modules/sugar-date/range/var/DurationTextFormats.js
 	var require_DurationTextFormats = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var FULL_CAPTURED_DURATION = require_FULL_CAPTURED_DURATION();
 		module.exports = {
@@ -11602,8 +11236,7 @@
 			RANGE_REG_FRONT_DURATION: RegExp("(?:for)?\\s*" + FULL_CAPTURED_DURATION + "\\s*(?:starting)?\\s(?:at\\s)?(.+)", "i")
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/var/MULTIPLIERS.js
+	// node_modules/sugar-date/range/var/MULTIPLIERS.js
 	var require_MULTIPLIERS = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		module.exports = {
 			"Hours": 36e5,
@@ -11612,8 +11245,7 @@
 			"Milliseconds": 1
 		};
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/incrementDate.js
+	// node_modules/sugar-date/range/internal/incrementDate.js
 	var require_incrementDate = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var MULTIPLIERS = require_MULTIPLIERS();
 		var callDateSet = require_callDateSet();
@@ -11629,14 +11261,12 @@
 		}
 		module.exports = incrementDate;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/var/DURATION_REG.js
+	// node_modules/sugar-date/range/var/DURATION_REG.js
 	var require_DURATION_REG = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DURATION_UNITS = require_DURATION_UNITS();
 		module.exports = RegExp("(\\d+)?\\s*(" + DURATION_UNITS + ")s?", "i");
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/getDateIncrementObject.js
+	// node_modules/sugar-date/range/internal/getDateIncrementObject.js
 	var require_getDateIncrementObject = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var DURATION_REG = require_DURATION_REG();
 		var classChecks = require_classChecks();
@@ -11658,8 +11288,7 @@
 		}
 		module.exports = getDateIncrementObject;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/createDateRangeFromString.js
+	// node_modules/sugar-date/range/internal/createDateRangeFromString.js
 	var require_createDateRangeFromString = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Range = require_Range();
 		var DurationTextFormats = require_DurationTextFormats();
@@ -11695,8 +11324,7 @@
 		}
 		module.exports = createDateRangeFromString;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/var/DateRangeConstructor.js
+	// node_modules/sugar-date/range/var/DateRangeConstructor.js
 	var require_DateRangeConstructor = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Range = require_Range();
 		var classChecks = require_classChecks();
@@ -11709,16 +11337,14 @@
 		};
 		module.exports = DateRangeConstructor;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/date/range.js
+	// node_modules/sugar-date/date/range.js
 	var require_range$1 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var Sugar = require_sugar_core();
 		var DateRangeConstructor = require_DateRangeConstructor();
 		Sugar.Date.defineStatic({ "range": DateRangeConstructor });
 		module.exports = Sugar.Date.range;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/rangeClamp.js
+	// node_modules/sugar-date/range/internal/rangeClamp.js
 	var require_rangeClamp = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var cloneRangeMember = require_cloneRangeMember();
 		function rangeClamp(range, obj) {
@@ -11730,8 +11356,7 @@
 		}
 		module.exports = rangeClamp;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/defineOnPrototype.js
+	// node_modules/sugar-date/common/internal/defineOnPrototype.js
 	var require_defineOnPrototype = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var forEachProperty = require_coreUtilityAliases().forEachProperty;
 		function defineOnPrototype(ctor, methods) {
@@ -11742,8 +11367,7 @@
 		}
 		module.exports = defineOnPrototype;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/clamp.js
+	// node_modules/sugar-date/range/clamp.js
 	var require_clamp = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		var rangeClamp = require_rangeClamp();
@@ -11751,16 +11375,14 @@
 			return rangeClamp(this, el);
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/clone.js
+	// node_modules/sugar-date/range/clone.js
 	var require_clone = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		require_defineOnPrototype()(Range, { "clone": function() {
 			return new Range(this.start, this.end);
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/contains.js
+	// node_modules/sugar-date/range/contains.js
 	var require_contains = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		require_defineOnPrototype()(Range, { "contains": function(el) {
@@ -11769,16 +11391,14 @@
 			else return el >= this.start && el <= this.end;
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/valueIsNotInfinite.js
+	// node_modules/sugar-date/range/internal/valueIsNotInfinite.js
 	var require_valueIsNotInfinite = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		function valueIsNotInfinite(m) {
-			return m !== -Infinity && m !== Infinity;
+			return m !== -1e400 && m !== 1e400;
 		}
 		module.exports = valueIsNotInfinite;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/isValidRangeMember.js
+	// node_modules/sugar-date/range/internal/isValidRangeMember.js
 	var require_isValidRangeMember = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var valueIsNotInfinite = require_valueIsNotInfinite();
 		var getRangeMemberPrimitiveValue = require_getRangeMemberPrimitiveValue();
@@ -11788,8 +11408,7 @@
 		}
 		module.exports = isValidRangeMember;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/rangeIsValid.js
+	// node_modules/sugar-date/range/internal/rangeIsValid.js
 	var require_rangeIsValid = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isValidRangeMember = require_isValidRangeMember();
 		function rangeIsValid(range) {
@@ -11797,8 +11416,7 @@
 		}
 		module.exports = rangeIsValid;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/incrementNumber.js
+	// node_modules/sugar-date/range/internal/incrementNumber.js
 	var require_incrementNumber = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var withPrecision = require_withPrecision();
 		function incrementNumber(current, amount, precision) {
@@ -11806,8 +11424,7 @@
 		}
 		module.exports = incrementNumber;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/incrementString.js
+	// node_modules/sugar-date/range/internal/incrementString.js
 	var require_incrementString = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var chr = require_chr();
 		function incrementString(current, amount) {
@@ -11815,8 +11432,7 @@
 		}
 		module.exports = incrementString;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/common/internal/periodSplit.js
+	// node_modules/sugar-date/common/internal/periodSplit.js
 	var require_periodSplit = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var HALF_WIDTH_PERIOD = require_CommonChars().HALF_WIDTH_PERIOD;
 		function periodSplit(str) {
@@ -11824,8 +11440,7 @@
 		}
 		module.exports = periodSplit;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/getPrecision.js
+	// node_modules/sugar-date/range/internal/getPrecision.js
 	var require_getPrecision = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var periodSplit = require_periodSplit();
 		function getPrecision(n) {
@@ -11834,8 +11449,7 @@
 		}
 		module.exports = getPrecision;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/getGreaterPrecision.js
+	// node_modules/sugar-date/range/internal/getGreaterPrecision.js
 	var require_getGreaterPrecision = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var mathAliases = require_mathAliases();
 		var getPrecision = require_getPrecision();
@@ -11845,8 +11459,7 @@
 		}
 		module.exports = getGreaterPrecision;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/rangeEvery.js
+	// node_modules/sugar-date/range/internal/rangeEvery.js
 	var require_rangeEvery = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var classChecks = require_classChecks();
 		var rangeIsValid = require_rangeIsValid();
@@ -11894,8 +11507,7 @@
 		}
 		module.exports = rangeEvery;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/buildDateRangeUnits.js
+	// node_modules/sugar-date/range/internal/buildDateRangeUnits.js
 	var require_buildDateRangeUnits = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var MULTIPLIERS = require_MULTIPLIERS();
 		var DURATION_UNITS = require_DURATION_UNITS();
@@ -11924,18 +11536,15 @@
 		}
 		module.exports = buildDateRangeUnits;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/build/buildDateRangeUnitsCall.js
+	// node_modules/sugar-date/range/build/buildDateRangeUnitsCall.js
 	var require_buildDateRangeUnitsCall = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnits()();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/days.js
+	// node_modules/sugar-date/range/days.js
 	var require_days = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/every.js
+	// node_modules/sugar-date/range/every.js
 	var require_every = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		var rangeEvery = require_rangeEvery();
@@ -11943,13 +11552,11 @@
 			return rangeEvery(this, amount, false, everyFn);
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/hours.js
+	// node_modules/sugar-date/range/hours.js
 	var require_hours = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/intersect.js
+	// node_modules/sugar-date/range/intersect.js
 	var require_intersect = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		require_defineOnPrototype()(Range, { "intersect": function(range) {
@@ -11957,8 +11564,7 @@
 			return new Range(this.start > range.start ? this.start : range.start, this.end < range.end ? this.end : range.end);
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/isValid.js
+	// node_modules/sugar-date/range/isValid.js
 	var require_isValid = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		var rangeIsValid = require_rangeIsValid();
@@ -11966,28 +11572,23 @@
 			return rangeIsValid(this);
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/milliseconds.js
+	// node_modules/sugar-date/range/milliseconds.js
 	var require_milliseconds = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/minutes.js
+	// node_modules/sugar-date/range/minutes.js
 	var require_minutes = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/months.js
+	// node_modules/sugar-date/range/months.js
 	var require_months = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/seconds.js
+	// node_modules/sugar-date/range/seconds.js
 	var require_seconds = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/internal/getRangeMemberNumericValue.js
+	// node_modules/sugar-date/range/internal/getRangeMemberNumericValue.js
 	var require_getRangeMemberNumericValue = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		var isString = require_classChecks().isString;
 		function getRangeMemberNumericValue(m) {
@@ -11995,8 +11596,7 @@
 		}
 		module.exports = getRangeMemberNumericValue;
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/span.js
+	// node_modules/sugar-date/range/span.js
 	var require_span = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		var mathAliases = require_mathAliases();
@@ -12009,8 +11609,7 @@
 			return rangeIsValid(this) ? abs(n) + 1 : NaN;
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/toArray.js
+	// node_modules/sugar-date/range/toArray.js
 	var require_toArray = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		var rangeEvery = require_rangeEvery();
@@ -12018,8 +11617,7 @@
 			return rangeEvery(this);
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/toString.js
+	// node_modules/sugar-date/range/toString.js
 	var require_toString = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		var rangeIsValid = require_rangeIsValid();
@@ -12027,26 +11625,22 @@
 			return rangeIsValid(this) ? this.start + ".." + this.end : "Invalid Range";
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/union.js
+	// node_modules/sugar-date/range/union.js
 	var require_union = /* @__PURE__ */ __commonJSMin((() => {
 		var Range = require_Range();
 		require_defineOnPrototype()(Range, { "union": function(range) {
 			return new Range(this.start < range.start ? this.start : range.start, this.end > range.end ? this.end : range.end);
 		} });
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/weeks.js
+	// node_modules/sugar-date/range/weeks.js
 	var require_weeks = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/years.js
+	// node_modules/sugar-date/range/years.js
 	var require_years = /* @__PURE__ */ __commonJSMin((() => {
 		require_buildDateRangeUnitsCall();
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/range/index.js
+	// node_modules/sugar-date/range/index.js
 	var require_range = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		require_range$1();
 		require_clamp();
@@ -12069,8 +11663,7 @@
 		require_years();
 		module.exports = require_sugar_core();
 	}));
-	//#endregion
-	//#region src/sort.js
+	// src/sort.js
 	var import_sugar_date = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 		require_date();
 		require_range();
@@ -12144,8 +11737,7 @@
 			return compareFn(import_sugar_date.Date.create(dateStr1, locale), import_sugar_date.Date.create(dateStr2, locale));
 		};
 	};
-	//#endregion
-	//#region src/components/attributes.js
+	// src/components/attributes.js
 	/**
 	* ARIA attributes that make an element a polite, atomic live region while
 	* keeping its implicit role.
@@ -12173,8 +11765,7 @@
 	function applyPoliteLiveRegion(el) {
 		applyAttributes(el, POLITE_LIVE_REGION_ATTRIBUTES);
 	}
-	//#endregion
-	//#region src/extensions/colOps/colOps.js
+	// src/extensions/colOps/colOps.js
 	var EVENTS$1 = [
 		"after-filtering",
 		"after-page-change",
@@ -12517,8 +12108,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/extensions/advancedGrid/adapterEzEditTable.js
+	// src/extensions/advancedGrid/adapterEzEditTable.js
 	var INSTANTIATION_ERROR = `Failed to instantiate EditTable object.
     \n"ezEditTable" dependency not found.`;
 	/**
@@ -12799,11 +12389,9 @@
 		}
 	};
 	AdapterEzEditTable.meta = { altName: "advancedGrid" };
-	//#endregion
-	//#region src/extensions/advancedGrid/advancedGrid.js
+	// src/extensions/advancedGrid/advancedGrid.js
 	var advancedGrid_default = AdapterEzEditTable;
-	//#endregion
-	//#region src/extensions/filtersVisibility/filtersVisibility.js
+	// src/extensions/filtersVisibility/filtersVisibility.js
 	/**
 	* Default CSS class names of the legacy filters visibility markup. The
 	* element reproduces these looks in its shadow parts, so a configured
@@ -13214,8 +12802,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/emitter.js
+	// src/emitter.js
 	/**
 	* Event emitter class
 	*/
@@ -13260,8 +12847,7 @@
 			if (evt in this.events) for (let i = 0; i < this.events[evt].length; i++) this.events[evt][i].apply(this, [].slice.call(arguments, 1));
 		}
 	};
-	//#endregion
-	//#region src/modules/baseDropdown.js
+	// src/modules/baseDropdown.js
 	/**
 	* Base class for Dropdown and CheckList UI components
 	* @export
@@ -13381,8 +12967,7 @@
 			this.refreshAll();
 		}
 	};
-	//#endregion
-	//#region src/array.js
+	// src/array.js
 	/**
 	* Array utilities
 	*/
@@ -13398,8 +12983,7 @@
 		for (var i = 0, l = arr.length; i < l; i++) if (matchCase(arr[i].toString(), sCase) === val) return true;
 		return false;
 	};
-	//#endregion
-	//#region src/modules/dropdown.js
+	// src/modules/dropdown.js
 	/**
 	* Dropdown filter UI component
 	* @export
@@ -13787,8 +13371,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/checkList.js
+	// src/modules/checkList.js
 	/**
 	* Checklist filter UI component
 	* @export
@@ -14310,8 +13893,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region node_modules/sugar-date/locales/ca.js
+	// node_modules/sugar-date/locales/ca.js
 	var require_ca = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("ca", {
 			"plural": true,
@@ -14386,8 +13968,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/da.js
+	// node_modules/sugar-date/locales/da.js
 	var require_da = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("da", {
 			"plural": true,
@@ -14470,8 +14051,7 @@
 			"timeFrontParse": ["{shift} {weekday}", "{0?} {weekday?},? {date}\\.? {months?}\\.? {year?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/de.js
+	// node_modules/sugar-date/locales/de.js
 	var require_de = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("de", {
 			"plural": true,
@@ -14548,8 +14128,7 @@
 			"timeFrontParse": ["{shift} {weekday}", "{weekday?},? {date}\\.? {months?}\\.? {year?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/es.js
+	// node_modules/sugar-date/locales/es.js
 	var require_es = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("es", {
 			"plural": true,
@@ -14622,8 +14201,7 @@
 			"timeFrontParse": ["{shift?} {weekday} {shift?}", "{date} {2?} {months?}\\.? {2?} {year?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/fi.js
+	// node_modules/sugar-date/locales/fi.js
 	var require_fi = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("fi", {
 			"plural": true,
@@ -14730,8 +14308,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/fr.js
+	// node_modules/sugar-date/locales/fr.js
 	var require_fr = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("fr", {
 			"plural": true,
@@ -14797,8 +14374,7 @@
 			"timeFrontParse": ["{0?} {weekday} {shift}", "{weekday?},? {0?} {date}{1?} {months}\\.? {year?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/it.js
+	// node_modules/sugar-date/locales/it.js
 	var require_it = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("it", {
 			"plural": true,
@@ -14870,8 +14446,7 @@
 			"timeFrontParse": ["{day|weekday} {shift?}", "{weekday?},? {date} {months?}\\.? {year?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/ja.js
+	// node_modules/sugar-date/locales/ja.js
 	var require_ja = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("ja", {
 			"ampmFront": true,
@@ -15008,8 +14583,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/ko.js
+	// node_modules/sugar-date/locales/ko.js
 	var require_ko = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("ko", {
 			"ampmFront": true,
@@ -15093,8 +14667,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/nl.js
+	// node_modules/sugar-date/locales/nl.js
 	var require_nl = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("nl", {
 			"plural": true,
@@ -15164,8 +14737,7 @@
 			"timeFrontParse": ["{shift?} {day|weekday}", "{weekday?},? {date} {months?}\\.? {year?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/no.js
+	// node_modules/sugar-date/locales/no.js
 	var require_no = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("no", {
 			"plural": true,
@@ -15247,8 +14819,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/pl.js
+	// node_modules/sugar-date/locales/pl.js
 	var require_pl = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("pl", {
 			"plural": true,
@@ -15358,8 +14929,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/pt.js
+	// node_modules/sugar-date/locales/pt.js
 	var require_pt = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("pt", {
 			"plural": true,
@@ -15436,8 +15006,7 @@
 			"timeFrontParse": ["{shift?} {day|weekday}", "{date} {1?} {months?} {1?} {year?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/ru.js
+	// node_modules/sugar-date/locales/ru.js
 	var require_ru = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("ru", {
 			"firstDayOfWeekYear": 1,
@@ -15536,8 +15105,7 @@
 			"timeFrontParse": ["{0?} {shift} {weekday}", "{date} {months?} {year?} {1?}"]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/sv.js
+	// node_modules/sugar-date/locales/sv.js
 	var require_sv = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("sv", {
 			"plural": true,
@@ -15628,8 +15196,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/zh-CN.js
+	// node_modules/sugar-date/locales/zh-CN.js
 	var require_zh_CN = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("zh-CN", {
 			"ampmFront": true,
@@ -15726,8 +15293,7 @@
 			]
 		});
 	}));
-	//#endregion
-	//#region node_modules/sugar-date/locales/zh-TW.js
+	// node_modules/sugar-date/locales/zh-TW.js
 	var require_zh_TW = /* @__PURE__ */ __commonJSMin((() => {
 		require_addLocale()("zh-TW", {
 			"ampmFront": true,
@@ -15956,8 +15522,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/help.js
+	// src/modules/help.js
 	var DEFAULT_INSTR_HTML = "Use the filters above each column to filter and limit table data. Advanced searches can be performed by using the following operators: <br /><b>&lt;</b>, <b>&lt;=</b>, <b>&gt;</b>, <b>&gt;=</b>, <b>=</b>, <b>*</b>, <b>!</b>, <b>{</b>, <b>}</b>, <b>||</b>,<b>&amp;&amp;</b>, <b>[empty]</b>, <b>[nonempty]</b>, <b>rgx:</b><br/><a href=\"https://github.com/koalyptus/TableFilter/wiki/4.-Filter-operators\" target=\"_blank\">Learn more</a><hr/>";
 	/**
 	* Help UI component
@@ -16279,8 +15844,7 @@
 		}
 	};
 	Help.meta = { alwaysInstantiate: true };
-	//#endregion
-	//#region src/modules/hash.js
+	// src/modules/hash.js
 	var JSON$1 = root.JSON;
 	var location$1 = root.location;
 	var decodeURIComponent = root.decodeURIComponent;
@@ -16380,8 +15944,7 @@
 			this.emitter = null;
 		}
 	};
-	//#endregion
-	//#region src/cookie.js
+	// src/cookie.js
 	/**
 	* Cookie utilities
 	*/
@@ -16427,8 +15990,7 @@
 			this.write(name, "", -1);
 		}
 	};
-	//#endregion
-	//#region src/modules/storage.js
+	// src/modules/storage.js
 	var JSON = root.JSON;
 	var localStorage = root.localStorage;
 	var location = root.location;
@@ -16553,8 +16115,7 @@
 			this.emitter = null;
 		}
 	};
-	//#endregion
-	//#region src/modules/state.js
+	// src/modules/state.js
 	/**
 	* Features state object persistable with localStorage, cookie or URL hash
 	*
@@ -16961,8 +16522,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/gridLayout.js
+	// src/modules/gridLayout.js
 	/**
 	* Grid layout, table with fixed headers
 	*/
@@ -17290,8 +16850,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/loader.js
+	// src/modules/loader.js
 	var BEFORE_ACTION_EVENTS = [
 		"before-filtering",
 		"before-populating-filter",
@@ -17475,8 +17034,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/highlightKeywords.js
+	// src/modules/highlightKeywords.js
 	/**
 	* Highlight matched keywords upon filtering
 	*
@@ -17597,8 +17155,7 @@
 		name: "highlightKeyword",
 		altName: "highlightKeywords"
 	};
-	//#endregion
-	//#region src/modules/popupFilter.js
+	// src/modules/popupFilter.js
 	var FILTER_TRIGGER_TEXT = "Filter";
 	/**
 	* Pop-up filter component
@@ -18136,8 +17693,7 @@
 		}
 	};
 	PopupFilter.meta = { altName: "popupFilters" };
-	//#endregion
-	//#region src/components/active-columns.js
+	// src/components/active-columns.js
 	/**
 	* Default class applied to an active column header.
 	* @type {String}
@@ -18156,8 +17712,7 @@
 	function activeColumnCellSelector(colIndex) {
 		return `tbody td:nth-child(${colIndex + 1})`;
 	}
-	//#endregion
-	//#region src/modules/markActiveColumns.js
+	// src/modules/markActiveColumns.js
 	var ACTIVE_COLUMN_TAG = "tf-active-column";
 	/**
 	* Visual indicator for filtered columns
@@ -18427,8 +17982,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/rowsCounter.js
+	// src/modules/rowsCounter.js
 	/**
 	* Rows counter UI component
 	* @export
@@ -18583,8 +18137,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/statusBar.js
+	// src/modules/statusBar.js
 	var EVENTS = [
 		"after-filtering",
 		"after-populating-filter",
@@ -18818,8 +18371,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/clearButton.js
+	// src/modules/clearButton.js
 	/**
 	* Clear button UI component
 	*/
@@ -18939,8 +18491,7 @@
 				addEvt(fltReset, "click", () => this.onClick());
 			} else {
 				cont.innerHTML = this.html;
-				let resetElLegacy = cont.firstChild;
-				addEvt(resetElLegacy, "click", () => this.onClick());
+				addEvt(cont.firstChild, "click", () => this.onClick());
 			}
 			this.element = cont.firstChild;
 			this.container = cont;
@@ -18957,8 +18508,7 @@
 		}
 	};
 	ClearButton.meta = { altName: "btnReset" };
-	//#endregion
-	//#region src/modules/alternateRows.js
+	// src/modules/alternateRows.js
 	/**
 	* Rows with alternating background color for improved readability
 	*/
@@ -19057,8 +18607,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/noResults.js
+	// src/modules/noResults.js
 	var TOGGLE_EVENTS = ["initialized", "after-filtering"];
 	/**
 	* UI when filtering yields no matches
@@ -19237,8 +18786,7 @@
 			this.initialized = false;
 		}
 	};
-	//#endregion
-	//#region src/modules/paging.js
+	// src/modules/paging.js
 	/**
 	* Paging UI component
 	* @export
@@ -20172,8 +19720,7 @@
 			}
 		}
 	};
-	//#endregion
-	//#region src/tablefilter.js
+	// src/tablefilter.js
 	var __deferInit = (Ctor) => class extends Ctor {
 		init() {
 			const args = arguments;
@@ -22304,7 +21851,6 @@
 			return this.cfg;
 		}
 	};
-	//#endregion
 	exports.TableFilter = TableFilter;
 });
 
