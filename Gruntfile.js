@@ -146,7 +146,7 @@ module.exports = function(grunt) {
 
   });
 
-  grunt.loadNpmTasks('assemble');
+  grunt.loadNpmTasks('grunt-assemble');
 
   grunt.registerTask('server', [
     'build',
