@@ -1,7 +1,7 @@
 {
   "name": "tablefilter",
   "description": "A Javascript library making HTML tables filterable and a bit more :).",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "homepage": "http://www.tablefilter.com",
   "author": {
     "name": "Max Guglielmi",
