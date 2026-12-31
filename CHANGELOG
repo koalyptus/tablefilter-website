@@ -1,3 +1,9 @@
+v0.4.1:
+  date: "2026-12-31"
+  changes:
+    - Fixed homepage Markdown rendering and preserved escaped HTML in fenced code examples
+    - Added CI assertions for generated homepage HTML and repository boundaries for Markdown rendering
+
 v0.4.0:
   date: "2026-10-13"
   changes:

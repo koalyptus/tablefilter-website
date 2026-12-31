@@ -110,10 +110,18 @@ npm run dist
 command will create a production build, run the tests and finally generate
 the demos:
 
-To run all the tests and generate the coverage report:
+To build the website and validate the generated homepage:
 
 ```shell
 npm test
+```
+
+The `trustedMarkdown` template helper can read Markdown anywhere inside the
+repository, but rejects paths outside it, including symlinks pointing outside.
+
+To check the published homepage after deployment (without rebuilding):
+```shell
+HOMEPAGE_URL=https://www.tablefilter.com/ npm run test:homepage
 ```
 
 or to run specific test(s):
