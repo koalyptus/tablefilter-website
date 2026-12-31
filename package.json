@@ -15,7 +15,8 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "grunt assemble",
+    "test": "npm run build && npm run test:homepage",
+    "test:homepage": "node --test test/homepage.js",
     "build": "grunt"
   },
   "devDependencies": {
@@ -29,7 +30,10 @@
     "grunt-contrib-copy": "^1.0.0",
     "grunt-contrib-watch": "^1.1.0",
     "grunt-gh-pages": "^4.0.0",
+    "handlebars": "^4.7.10",
     "load-grunt-tasks": "^5.1.0",
+    "parse5": "^7.3.0",
+    "remarkable": "^1.7.4",
     "time-grunt": "^2.0.0"
   },
   "licenses": [
