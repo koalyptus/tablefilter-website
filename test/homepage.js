@@ -2,6 +2,7 @@
 
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
+var os = require('node:os');
 var path = require('node:path');
 var test = require('node:test');
 var handlebars = require('handlebars').create();
@@ -98,14 +99,51 @@ test('homepage keeps fenced HTML escaped and visible as code', async function() 
   }));
 });
 
-test('only the repository README can be rendered as trusted HTML', function() {
+test('Markdown files can be rendered from anywhere inside the repository', function() {
   trustedMarkdown.register(handlebars);
   var render = handlebars.compile('{{trustedMarkdown filename}}');
   assert.match(render({filename: 'README.md'}), /<h1 id="tablefilter">TableFilter<\/h1>/);
+  assert.match(render({filename: 'src/content/markdown.md'}), /<h1 id="a-heading">A heading<\/h1>/);
+  assert.match(render({filename: path.join(__dirname, '..', 'src', 'content', 'markdown.md')}),
+    /<h1 id="a-heading">A heading<\/h1>/);
+  assert.match(render({filename: 'src/content/markdown.md'}), /&lt;aside&gt;/);
+  assert.doesNotMatch(render({filename: 'src/content/markdown.md'}), /<aside>/);
+});
+
+test('Markdown paths cannot escape the repository, including through symlinks', function() {
+  trustedMarkdown.register(handlebars);
+  var render = handlebars.compile('{{trustedMarkdown filename}}');
+  var external = fs.mkdtempSync(path.join(os.tmpdir(), 'tablefilter-markdown-'));
+  var links = fs.mkdtempSync(path.join(__dirname, 'markdown-links-'));
+  var externalFile = path.join(external, 'outside.md');
+  fs.writeFileSync(externalFile, '# Outside');
+
+  try {
+    var externalLink = path.join(links, 'external');
+    var internalLink = path.join(links, 'internal');
+    fs.symlinkSync(external, externalLink, process.platform === 'win32' ? 'junction' : 'dir');
+    fs.symlinkSync(path.join(__dirname, '..', 'src', 'content'), internalLink,
+      process.platform === 'win32' ? 'junction' : 'dir');
+    assert.throws(function() {
+      render({filename: path.join('..', path.basename(path.dirname(__dirname)) + '-outside', 'README.md')});
+    }, /Markdown file is outside the repository/);
+    assert.throws(function() {
+      render({filename: externalFile});
+    }, /Markdown file is outside the repository/);
+    assert.throws(function() {
+      render({filename: path.join(externalLink, 'outside.md')});
+    }, /Markdown file is outside the repository/);
+    assert.match(render({filename: path.join(internalLink, 'markdown.md')}),
+      /<h1 id="a-heading">A heading<\/h1>/);
+  } finally {
+    fs.rmSync(links, {recursive: true, force: true});
+    fs.rmSync(external, {recursive: true, force: true});
+  }
+
   assert.throws(function() {
-    render({filename: 'src/content/markdown.md'});
-  }, /Untrusted Markdown file: src\/content\/markdown.md/);
+    render({filename: ''});
+  }, /Markdown filename must be a non-empty string/);
   assert.throws(function() {
-    render({filename: '../README.md'});
-  }, /Untrusted Markdown file: \.\.\/README.md/);
+    render({filename: 'src/content/missing.md'});
+  }, {code: 'ENOENT'});
 });

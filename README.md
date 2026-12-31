@@ -116,6 +116,9 @@ To build the website and validate the generated homepage:
 npm test
 ```
 
+The `trustedMarkdown` template helper can read Markdown anywhere inside the
+repository, but rejects paths outside it, including symlinks pointing outside.
+
 To check the published homepage after deployment (without rebuilding):
 ```shell
 HOMEPAGE_URL=https://www.tablefilter.com/ npm run test:homepage
