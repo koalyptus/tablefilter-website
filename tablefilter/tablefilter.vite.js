@@ -14933,14 +14933,12 @@
 			return temp.textContent;
 		}
 		/**
-		* The filters row element, from the grid layout header table when
-		* grid layout is active.
+		* The filters row element at the extension's filters row index.
 		* @returns {DOMElement} Filters row
 		* @private
 		*/
 		_filtersRow() {
-			let tf = this.tf;
-			return (tf.gridLayout ? tf.feature("gridLayout").headTbl : tf.dom()).rows[this.filtersRowIndex];
+			return this.tf.getFiltersRow(this.filtersRowIndex);
 		}
 		/**
 		* Drive the `before` bridge callbacks from `<tf-filters-visibility>`
@@ -19657,7 +19655,7 @@
 			if (this.initialized) return;
 			let tf = this.tf;
 			tf.externalFltIds = [""];
-			tf.filtersRowIndex = 0;
+			if (!tf.gridLayout) tf.filtersRowIndex = 0;
 			if (tf.headersRow <= 1 && isNaN(tf.config().headers_row_index)) tf.headersRow = 0;
 			if (tf.gridLayout) {
 				tf.headersRow--;
@@ -22106,7 +22104,7 @@
 			* Current version
 			* @type {String}
 			*/
-			this.version = "0.7.30";
+			this.version = "0.7.31";
 			/**
 			* Current year
 			* @type {Number}
@@ -24063,6 +24061,26 @@
 			return this.filtersRowIndex;
 		}
 		/**
+		* Get the DOM row element containing the filters. The row is resolved in
+		* the grid-layout header table when grid layout is active, otherwise in
+		* the working table.
+		* @param {Number} [rowIndex] Optional row index, defaults to
+		* getFiltersRowIndex().
+		* @return {HTMLTableRowElement|undefined} Filters row element, undefined
+		* when no row exists at the index
+		*/
+		getFiltersRow(rowIndex = this.getFiltersRowIndex()) {
+			return this._getHeaderTable().rows[rowIndex];
+		}
+		/**
+		* Return the table element containing the headers and filters rows
+		* @return {HTMLTableElement}
+		* @private
+		*/
+		_getHeaderTable() {
+			return this.gridLayout ? this.Mod.gridLayout.headTbl : this.dom();
+		}
+		/**
 		* Get the index of the headers row
 		* @return {Number}
 		*/
@@ -24102,7 +24120,7 @@
 		* @return {Element}
 		*/
 		getHeaderElement(colIndex) {
-			let table = this.gridLayout ? this.Mod.gridLayout.headTbl : this.dom();
+			let table = this._getHeaderTable();
 			let tHead = tag(table, "thead");
 			let rowIdx = this.getHeadersRowIndex();
 			let header;
