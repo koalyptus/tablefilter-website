@@ -15,8 +15,9 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "npm run build && npm run test:homepage",
+    "test": "npm run build && npm run test:homepage && npm run test:build",
     "test:homepage": "node --test test/homepage.js",
+    "test:build": "node --test test/build.js",
     "build": "grunt"
   },
   "devDependencies": {
