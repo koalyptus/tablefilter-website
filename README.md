@@ -116,6 +116,10 @@ To build the website and validate the generated homepage:
 npm test
 ```
 
+The build recreates `dist/tablefilter/` from the maintained root `tablefilter/`
+directory and removes stale generated files there. The generated directory is
+ignored by Git but is included in the deployment artifact.
+
 The `trustedMarkdown` template helper can read Markdown anywhere inside the
 repository, but rejects paths outside it, including symlinks pointing outside.
 

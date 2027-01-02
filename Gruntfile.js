@@ -133,7 +133,10 @@ module.exports = function(grunt) {
 
     // Before generating any new files,
     // remove any previously-created files.
-    clean: ['<%= config.dist %>/**/*.{html,xml}'],
+    clean: [
+      '<%= config.dist %>/**/*.{html,xml}',
+      '<%= config.dist %>/tablefilter/'
+    ],
 
     'gh-pages': {
       options: {
